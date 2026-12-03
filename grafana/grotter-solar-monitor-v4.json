@@ -5735,6 +5735,1010 @@
           "version": "13.1.0"
         }
       }
+    },
+    "panel-911": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "PV Produced (AC)",
+                      "query": "SELECT \"energy\" / 10.0 AS \"value\"\nFROM (\n  SELECT (last(\"pvenergytotal\") - first(\"pvenergytotal\")) AS \"energy\",\n         (spread(\"pvenergytotal\") - (last(\"pvenergytotal\") - first(\"pvenergytotal\"))) AS \"energy_check\",\n         count(\"pvenergytotal\") AS \"energy_samples\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}\"\n  WHERE $timeFilter\n)\nWHERE \"energy_samples\" >= 2 AND \"energy\" >= 0 AND \"energy_check\" = 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Independent AC production counter from core telemetry. Its available history may start earlier than native smart-meter data, so compare only when coverage is comparable. Selected dashboard range: difference between first and last available cumulative readings, divided by 10. Requires two samples and rejects obvious counter-range inconsistencies. No interpolation or extrapolation; some counter resets can escape detection.",
+        "id": 911,
+        "links": [],
+        "title": "☀️ PV Produced (AC)",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "kwatth",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-912": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Grid Imported",
+                      "query": "SELECT \"energy\" / 10.0 AS \"value\"\nFROM (\n  SELECT (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\")) AS \"energy\",\n         (spread(\"grid_import_energy_total_raw\") - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"energy_check\",\n         count(\"grid_import_energy_total_raw\") AS \"energy_samples\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"energy_samples\" >= 2 AND \"energy\" >= 0 AND \"energy_check\" = 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Native cumulative grid import; same energy basis as Grid Cost. Selected dashboard range: difference between first and last available cumulative readings, divided by 10. Requires two samples and rejects obvious counter-range inconsistencies. No interpolation or extrapolation; some counter resets can escape detection.",
+        "id": 912,
+        "links": [],
+        "title": "🔌 Grid Imported",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "kwatth",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-913": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Home Consumption",
+                      "query": "SELECT \"energy\" / 10.0 AS \"value\"\nFROM (\n  SELECT (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) AS \"energy\",\n         (spread(\"load_energy_total_raw\") - (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\"))) AS \"energy_check\",\n         count(\"load_energy_total_raw\") AS \"energy_samples\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"energy_samples\" >= 2 AND \"energy\" >= 0 AND \"energy_check\" = 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Native cumulative household load; same energy basis as Without Solar. Selected dashboard range: difference between first and last available cumulative readings, divided by 10. Requires two samples and rejects obvious counter-range inconsistencies. No interpolation or extrapolation; some counter resets can escape detection.",
+        "id": 913,
+        "links": [],
+        "title": "🏠 Home Consumption",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "kwatth",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "orange",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-914": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Grid Exported",
+                      "query": "SELECT \"energy\" / 10.0 AS \"value\"\nFROM (\n  SELECT (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\")) AS \"energy\",\n         (spread(\"grid_export_energy_total_raw\") - (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\"))) AS \"energy_check\",\n         count(\"grid_export_energy_total_raw\") AS \"energy_samples\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"energy_samples\" >= 2 AND \"energy\" >= 0 AND \"energy_check\" = 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Native cumulative grid export; same energy basis as Export Revenue. Selected dashboard range: difference between first and last available cumulative readings, divided by 10. Requires two samples and rejects obvious counter-range inconsistencies. No interpolation or extrapolation; some counter resets can escape detection.",
+        "id": 914,
+        "links": [],
+        "title": "📤 Grid Exported",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "kwatth",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-901": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Grid Cost",
+                      "query": "SELECT \"imported\" / 10.0 * (${electricity_price:raw}) AS \"value\"\nFROM (\n  SELECT (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\")) AS \"imported\",\n         (spread(\"grid_import_energy_total_raw\") - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"imported_check\",\n         count(\"grid_import_energy_total_raw\") AS \"imported_samples\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"imported_samples\" >= 2 AND \"imported\" >= 0 AND \"imported_check\" = 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Imported energy × import tariff. Estimated using the selected flat tariffs for the entire range, including past periods; not an actual bill or a reconstruction of historical tariffs. Fixed fees excluded. Selected dashboard time range; uses the difference between first and last available native FC04 cumulative readings inside that range (0.1 kWh resolution). Requires at least two samples per required counter. No interpolation at range boundaries or extrapolation across missing history. Obvious counter decreases / range inconsistencies are rejected; some resets may still escape detection. Results cover available data only. ",
+        "id": 901,
+        "links": [],
+        "title": "💸 Grid Cost (${currency})",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "none",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-902": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Solar Savings",
+                      "query": "SELECT \"self_used\" / 10.0 * (${electricity_price:raw}) AS \"value\"\nFROM (\n  SELECT (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\")) AS \"imported\",\n         (spread(\"grid_import_energy_total_raw\") - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"imported_check\",\n         count(\"grid_import_energy_total_raw\") AS \"imported_samples\",\n         (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) AS \"load\",\n         (spread(\"load_energy_total_raw\") - (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\"))) AS \"load_check\",\n         count(\"load_energy_total_raw\") AS \"load_samples\",\n         ((last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"self_used\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"imported_samples\" >= 2 AND \"imported\" >= 0 AND \"imported_check\" = 0 AND \"load_samples\" >= 2 AND \"load\" >= 0 AND \"load_check\" = 0 AND \"self_used\" >= 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Avoided import cost. Assumes no battery or other behind-the-meter generation. Solar self-use is estimated as load delta minus import delta. Estimated using the selected flat tariffs for the entire range, including past periods; not an actual bill or a reconstruction of historical tariffs. Fixed fees excluded. Selected dashboard time range; uses the difference between first and last available native FC04 cumulative readings inside that range (0.1 kWh resolution). Requires at least two samples per required counter. No interpolation at range boundaries or extrapolation across missing history. Obvious counter decreases / range inconsistencies are rejected; some resets may still escape detection. Results cover available data only. ",
+        "id": 902,
+        "links": [],
+        "title": "☀️ Solar Savings (${currency})",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "none",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-903": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Without Solar",
+                      "query": "SELECT \"load\" / 10.0 * (${electricity_price:raw}) AS \"value\"\nFROM (\n  SELECT (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) AS \"load\",\n         (spread(\"load_energy_total_raw\") - (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\"))) AS \"load_check\",\n         count(\"load_energy_total_raw\") AS \"load_samples\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"load_samples\" >= 2 AND \"load\" >= 0 AND \"load_check\" = 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Estimated cost if all household load had been imported. Estimated using the selected flat tariffs for the entire range, including past periods; not an actual bill or a reconstruction of historical tariffs. Fixed fees excluded. Selected dashboard time range; uses the difference between first and last available native FC04 cumulative readings inside that range (0.1 kWh resolution). Requires at least two samples per required counter. No interpolation at range boundaries or extrapolation across missing history. Obvious counter decreases / range inconsistencies are rejected; some resets may still escape detection. Results cover available data only. ",
+        "id": 903,
+        "links": [],
+        "title": "🏠 Without Solar (${currency})",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "none",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "orange",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-904": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Export Revenue",
+                      "query": "SELECT \"exported\" / 10.0 * (${export_price:raw}) AS \"value\"\nFROM (\n  SELECT (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\")) AS \"exported\",\n         (spread(\"grid_export_energy_total_raw\") - (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\"))) AS \"exported_check\",\n         count(\"grid_export_energy_total_raw\") AS \"exported_samples\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"exported_samples\" >= 2 AND \"exported\" >= 0 AND \"exported_check\" = 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Exported energy × export tariff. Estimated using the selected flat tariffs for the entire range, including past periods; not an actual bill or a reconstruction of historical tariffs. Fixed fees excluded. Selected dashboard time range; uses the difference between first and last available native FC04 cumulative readings inside that range (0.1 kWh resolution). Requires at least two samples per required counter. No interpolation at range boundaries or extrapolation across missing history. Obvious counter decreases / range inconsistencies are rejected; some resets may still escape detection. Results cover available data only. ",
+        "id": 904,
+        "links": [],
+        "title": "📤 Export Revenue (${currency})",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "none",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-905": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Net Energy Cost",
+                      "query": "SELECT (\"imported\" * (${electricity_price:raw}) - \"exported\" * (${export_price:raw})) / 10.0 AS \"value\"\nFROM (\n  SELECT (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\")) AS \"imported\",\n         (spread(\"grid_import_energy_total_raw\") - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"imported_check\",\n         count(\"grid_import_energy_total_raw\") AS \"imported_samples\",\n         (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\")) AS \"exported\",\n         (spread(\"grid_export_energy_total_raw\") - (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\"))) AS \"exported_check\",\n         count(\"grid_export_energy_total_raw\") AS \"exported_samples\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"imported_samples\" >= 2 AND \"imported\" >= 0 AND \"imported_check\" = 0 AND \"exported_samples\" >= 2 AND \"exported\" >= 0 AND \"exported_check\" = 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Import cost minus estimated export revenue; may be negative. Estimated using the selected flat tariffs for the entire range, including past periods; not an actual bill or a reconstruction of historical tariffs. Fixed fees excluded. Selected dashboard time range; uses the difference between first and last available native FC04 cumulative readings inside that range (0.1 kWh resolution). Requires at least two samples per required counter. No interpolation at range boundaries or extrapolation across missing history. Obvious counter decreases / range inconsistencies are rejected; some resets may still escape detection. Results cover available data only. ",
+        "id": 905,
+        "links": [],
+        "title": "💳 Net Energy Cost (${currency})",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "none",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-906": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Total Solar Benefit",
+                      "query": "SELECT (\"self_used\" * (${electricity_price:raw}) + \"exported\" * (${export_price:raw})) / 10.0 AS \"value\"\nFROM (\n  SELECT (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\")) AS \"imported\",\n         (spread(\"grid_import_energy_total_raw\") - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"imported_check\",\n         count(\"grid_import_energy_total_raw\") AS \"imported_samples\",\n         (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\")) AS \"exported\",\n         (spread(\"grid_export_energy_total_raw\") - (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\"))) AS \"exported_check\",\n         count(\"grid_export_energy_total_raw\") AS \"exported_samples\",\n         (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) AS \"load\",\n         (spread(\"load_energy_total_raw\") - (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\"))) AS \"load_check\",\n         count(\"load_energy_total_raw\") AS \"load_samples\",\n         ((last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"self_used\",\n         (((last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) + (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\"))) AS \"solar_est\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"imported_samples\" >= 2 AND \"imported\" >= 0 AND \"imported_check\" = 0 AND \"exported_samples\" >= 2 AND \"exported\" >= 0 AND \"exported_check\" = 0 AND \"load_samples\" >= 2 AND \"load\" >= 0 AND \"load_check\" = 0 AND \"self_used\" >= 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Avoided import cost plus estimated export revenue. Assumes no battery or other behind-the-meter generation. Solar self-use is estimated as load delta minus import delta. Estimated using the selected flat tariffs for the entire range, including past periods; not an actual bill or a reconstruction of historical tariffs. Fixed fees excluded. Selected dashboard time range; uses the difference between first and last available native FC04 cumulative readings inside that range (0.1 kWh resolution). Requires at least two samples per required counter. No interpolation at range boundaries or extrapolation across missing history. Obvious counter decreases / range inconsistencies are rejected; some resets may still escape detection. Results cover available data only. ",
+        "id": 906,
+        "links": [],
+        "title": "🌱 Total Solar Benefit (${currency})",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "none",
+                "decimals": 2,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-907": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Energy Independence",
+                      "query": "SELECT 100.0 * \"self_used\" / \"load\" AS \"value\"\nFROM (\n  SELECT (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\")) AS \"imported\",\n         (spread(\"grid_import_energy_total_raw\") - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"imported_check\",\n         count(\"grid_import_energy_total_raw\") AS \"imported_samples\",\n         (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) AS \"load\",\n         (spread(\"load_energy_total_raw\") - (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\"))) AS \"load_check\",\n         count(\"load_energy_total_raw\") AS \"load_samples\",\n         ((last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"self_used\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"imported_samples\" >= 2 AND \"imported\" >= 0 AND \"imported_check\" = 0 AND \"load_samples\" >= 2 AND \"load\" >= 0 AND \"load_check\" = 0 AND \"self_used\" >= 0 AND \"load\" > 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Estimated solar self-use divided by household consumption. Assumes no battery or other behind-the-meter generation. Solar self-use is estimated as load delta minus import delta. Selected dashboard time range; uses the difference between first and last available native FC04 cumulative readings inside that range (0.1 kWh resolution). Requires at least two samples per required counter. No interpolation at range boundaries or extrapolation across missing history. Obvious counter decreases / range inconsistencies are rejected; some resets may still escape detection. Results cover available data only. ",
+        "id": 907,
+        "links": [],
+        "title": "⚡ Energy Independence",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "decimals": 1,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "orange",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 25
+                    },
+                    {
+                      "color": "green",
+                      "value": 50
+                    }
+                  ]
+                },
+                "min": 0,
+                "max": 100
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
+    },
+    "panel-908": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "${datasource}"
+                    },
+                    "group": "influxdb",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "alias": "Solar Self-Consumption",
+                      "query": "SELECT 100.0 * \"self_used\" / \"solar_est\" AS \"value\"\nFROM (\n  SELECT (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\")) AS \"imported\",\n         (spread(\"grid_import_energy_total_raw\") - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"imported_check\",\n         count(\"grid_import_energy_total_raw\") AS \"imported_samples\",\n         (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\")) AS \"exported\",\n         (spread(\"grid_export_energy_total_raw\") - (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\"))) AS \"exported_check\",\n         count(\"grid_export_energy_total_raw\") AS \"exported_samples\",\n         (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) AS \"load\",\n         (spread(\"load_energy_total_raw\") - (last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\"))) AS \"load_check\",\n         count(\"load_energy_total_raw\") AS \"load_samples\",\n         ((last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) AS \"self_used\",\n         (((last(\"load_energy_total_raw\") - first(\"load_energy_total_raw\")) - (last(\"grid_import_energy_total_raw\") - first(\"grid_import_energy_total_raw\"))) + (last(\"grid_export_energy_total_raw\") - first(\"grid_export_energy_total_raw\"))) AS \"solar_est\"\n  FROM \"${rp:raw}\".\"${pvserial:raw}_smart_meter\"\n  WHERE $timeFilter\n)\nWHERE \"imported_samples\" >= 2 AND \"imported\" >= 0 AND \"imported_check\" = 0 AND \"exported_samples\" >= 2 AND \"exported\" >= 0 AND \"exported_check\" = 0 AND \"load_samples\" >= 2 AND \"load\" >= 0 AND \"load_check\" = 0 AND \"self_used\" >= 0 AND \"solar_est\" > 0",
+                      "rawQuery": true,
+                      "resultFormat": "time_series"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Estimated self-use divided by estimated total solar output (self-use + export). Assumes no battery or other behind-the-meter generation. Solar self-use is estimated as load delta minus import delta. Selected dashboard time range; uses the difference between first and last available native FC04 cumulative readings inside that range (0.1 kWh resolution). Requires at least two samples per required counter. No interpolation at range boundaries or extrapolation across missing history. Obvious counter decreases / range inconsistencies are rejected; some resets may still escape detection. Results cover available data only. ",
+        "id": 908,
+        "links": [],
+        "title": "🔋 Solar Self-Consumption",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "unit": "percent",
+                "decimals": 1,
+                "color": {
+                  "mode": "thresholds"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "orange",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 25
+                    },
+                    {
+                      "color": "green",
+                      "value": 50
+                    }
+                  ]
+                },
+                "min": 0,
+                "max": 100
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "auto",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "auto",
+              "wideLayout": true
+            }
+          },
+          "version": "13.1.0"
+        }
+      }
     }
   },
   "layout": {
@@ -5910,6 +6914,190 @@
               }
             },
             "title": "📊 Energy Today & Lifetime"
+          }
+        },
+        {
+          "kind": "RowsLayoutRow",
+          "spec": {
+            "collapse": false,
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-911"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-912"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 6,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-913"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 12,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-914"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 18,
+                      "y": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "⚡ Energy Balance — Selected Range (Available Data)"
+          }
+        },
+        {
+          "kind": "RowsLayoutRow",
+          "spec": {
+            "collapse": false,
+            "layout": {
+              "kind": "GridLayout",
+              "spec": {
+                "items": [
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-901"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-902"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 6,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-903"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 12,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-904"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 18,
+                      "y": 0
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-905"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 0,
+                      "y": 4
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-906"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 6,
+                      "y": 4
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-907"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 12,
+                      "y": 4
+                    }
+                  },
+                  {
+                    "kind": "GridLayoutItem",
+                    "spec": {
+                      "element": {
+                        "kind": "ElementReference",
+                        "name": "panel-908"
+                      },
+                      "height": 4,
+                      "width": 6,
+                      "x": 18,
+                      "y": 4
+                    }
+                  }
+                ]
+              }
+            },
+            "title": "💰 Energy Economics — Selected Range (Estimated · Available Data)"
           }
         },
         {
@@ -6481,7 +7669,7 @@
     "timezone": "browser",
     "to": "now"
   },
-  "title": "Grotter Solar Monitor V4 (Generic)",
+  "title": "Grotter Solar Monitor V4.3 (Generic)",
   "variables": [
     {
       "kind": "DatasourceVariable",
@@ -6547,6 +7735,51 @@
         "hide": "dontHide",
         "skipUrlSync": true,
         "description": "InfluxDB retention policy used by Grotter."
+      }
+    },
+    {
+      "kind": "TextVariable",
+      "spec": {
+        "name": "electricity_price",
+        "label": "Import tariff (currency/kWh)",
+        "query": "0.30",
+        "current": {
+          "text": "0.30",
+          "value": "0.30"
+        },
+        "hide": "dontHide",
+        "skipUrlSync": true,
+        "description": "Example only. Replace with your actual marginal all-in energy tariff, including applicable taxes and variable charges. Use a nonnegative decimal with a dot; exclude fixed fees. Applied uniformly to the selected time range; not a historical tariff schedule."
+      }
+    },
+    {
+      "kind": "TextVariable",
+      "spec": {
+        "name": "export_price",
+        "label": "Export tariff (currency/kWh)",
+        "query": "0.00",
+        "current": {
+          "text": "0.00",
+          "value": "0.00"
+        },
+        "hide": "dontHide",
+        "skipUrlSync": true,
+        "description": "Example only. Enter the actual effective export compensation per kWh, using a nonnegative decimal with a dot. Zero means no export revenue. Applied uniformly to the selected time range; not a historical tariff schedule."
+      }
+    },
+    {
+      "kind": "TextVariable",
+      "spec": {
+        "name": "currency",
+        "label": "Currency",
+        "query": "EUR",
+        "current": {
+          "text": "EUR",
+          "value": "EUR"
+        },
+        "hide": "dontHide",
+        "skipUrlSync": true,
+        "description": "Currency label only (e.g. EUR, RON, USD, GBP). Both tariffs must use the same currency. No exchange-rate conversion."
       }
     }
   ]

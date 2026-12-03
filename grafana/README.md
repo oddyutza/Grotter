@@ -1,6 +1,6 @@
-# Grotter Solar Monitor V4
+# Grotter Solar Monitor V4.3
 
-A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the validated local V4 design. Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
+A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the validated local V4.3 design. Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
 
 ## Import
 
@@ -8,7 +8,8 @@ A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the valida
 2. In Grafana, choose **Dashboards → New → Import**, and upload [grotter-solar-monitor-v4.json](grotter-solar-monitor-v4.json).
 3. Select the InfluxDB datasource in the dashboard's **InfluxDB** variable.
 4. Set **Inverter serial** and **Logger serial** to the exact `[device]` values in your local `grotter.ini`. Set **Retention policy** to the policy used for writes (default `autogen`).
-5. Save your dashboard and verify that recent points appear. Only enter trusted measurement identifiers (letters, digits, underscore or hyphen) and retention policy names; these variables are interpolated as raw InfluxQL identifiers.
+5. Enter your **Import tariff**, **Export tariff** and **Currency**. Defaults (0.30, 0.00 and EUR) are illustrative only; use your actual rates in the same currency. Use a nonnegative decimal with a dot. The currency is shown in financial panel titles and is a label, not a conversion.
+6. Save your dashboard and verify that recent points appear. Only enter trusted measurement identifiers (letters, digits, underscore or hyphen) and retention policy names; these variables are interpolated as raw InfluxQL identifiers.
 
 No real serial numbers, instance-specific datasource UIDs, or environmental sensors from a particular installation are included.
 
@@ -18,6 +19,8 @@ No real serial numbers, instance-specific datasource UIDs, or environmental sens
 | --- | --- |
 | Live Status | Core; smart_meter for load/import/export |
 | Energy Today & Lifetime | Core; smart_meter for native import/export/load counters |
+| Energy Balance (selected range) | Core AC cumulative energy; smart_meter for import/export/load |
+| Energy Economics (selected range) | smart_meter cumulative import/export/load, configured tariffs |
 | Power Flow / PV Details | Core; smart_meter for load/import/export |
 | Grid Quality | Core; power_quality for utilization |
 | Inverter Health / Temperature | Core; diagnostics for extended readings |
@@ -30,6 +33,23 @@ Live stats intentionally query the last three minutes, independent of dashboard 
 
 The dashboard uses only Grafana built-in visualizations and one InfluxDB datasource. Site-specific room temperature, humidity and fan controls can be added independently. See [metric provenance](../docs/metrics.md) for units and limitations.
 
+## Energy Balance & Economics
+
+These 12 panels use the dashboard time selector, unlike the live Today cards. The energy quantities are calculated from the difference between the first and last available cumulative samples inside the selected range. Raw counters are in 0.1 kWh units. The PV balance card uses the core AC production counter; the other balance and financial cards use native FC04 smart-meter counters (no legacy offsets required).
+
+- Grid cost = imported energy × import tariff.
+- Solar savings = (household consumption − imported energy) × import tariff.
+- Without solar = household consumption × import tariff.
+- Export revenue = exported energy × export tariff.
+- Net energy cost = grid cost − export revenue.
+- Total solar benefit = solar savings + export revenue.
+- Energy independence = estimated solar self-use / household consumption × 100.
+- Solar self-consumption = estimated solar self-use / (estimated solar self-use + export) × 100.
+
+Solar self-use and counterfactual costs assume no battery or other behind-the-meter generation. These estimates are not a bill: fixed charges are excluded, and the configured flat tariffs apply uniformly across the selected range. There is no historical tariff schedule or currency conversion. Import/export tariff values are interpolated as numeric expressions; enter only trusted nonnegative decimal values.
+
+At least two samples per required counter are needed. Negative deltas, obvious counter-range inconsistencies and invalid ratio denominators produce no result. Some counter resets can escape detection. Data gaps and exact time boundaries are not reconstructed or interpolated. Core production history may extend further back than native smart-meter history; compare balance quantities only where their coverage is comparable. A short interval is subject to 0.1 kWh counter quantization. No data does not mean zero energy.
+
 ## Validation
 
-The original local V4 has been imported successfully on one Grafana installation. This generic dashboard has been checked for JSON structure, unique panel IDs, grid bounds, overlapping positions, valid layout references, variable substitutions and removal of private identifiers. Live generic import and query execution remain to be verified.
+The local V4.3 has been imported successfully on one Grafana installation. The generic version ports the 12 selected-range panels and preserves the previous 45 panels. This generic dashboard has been checked for JSON structure, unique panel IDs, grid bounds, overlapping positions, valid layout references, variable substitutions and removal of private identifiers. Live generic import and query execution remain to be verified.
