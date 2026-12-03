@@ -132,6 +132,10 @@ The collector reads input registers only (FC04). Core telemetry uses four small 
 
 References: [Growatt 3000-range register map](https://mbmap.nobrega.me/devices/growatt/min-mic-mod/) (based on Growatt Modbus RTU protocol V1.24); [Grott register documentation](https://github.com/johanmeijer/grott/blob/master/documentatie/registers.md).
 
+## Grafana dashboard
+
+Import the [Grotter Solar Monitor V4 dashboard](grafana/grotter-solar-monitor-v4.json) using the [setup guide](grafana/README.md). The portable dashboard uses a selectable InfluxDB datasource and configurable inverter/logger serials and retention policy. Legacy history is optional; no collector changes are required.
+
 ## Development
 
 ```sh
