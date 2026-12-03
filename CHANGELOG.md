@@ -7,7 +7,9 @@
 - Add per-device collector-health measurement, failure counters and last successful read time.
 - Isolate optional-block failures; never synthesize missing field values.
 - Add feature configuration, register documentation and tests.
-- Optional register semantics and full deployment remain pending live validation.
+- All seven optional register blocks responded on a live installation; meter energy counters and derating were populated.
+- Preserve raw PV insulation word and omit the physical resistance field for suspected sentinel values 65530–65535.
+- Device-specific semantics and full deployment remain pending validation.
 
 ## 0.1.0
 

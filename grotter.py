@@ -60,7 +60,7 @@ OPTIONAL = {
     "diagnostics": (
         (3086, 14, {
             "derating_mode": (3086, 1),
-            "pv_insulation_kohm": (3087, 1),
+            "pv_insulation_raw": (3087, 1),
             "dc_injection_r_raw": (3088, 1),
             "dc_injection_s_raw": (3089, 1),
             "dc_injection_t_raw": (3090, 1),
@@ -256,6 +256,13 @@ def collect_optional(cfg, core):
         status[group + "_up"] = int(failures == 0)
         status[group + "_failed_blocks"] = failures
         if group == "diagnostics":
+            if "pv_insulation_raw" in fields:
+                raw = fields["pv_insulation_raw"]
+                # Conservative policy: the upper reserved-looking range is
+                # suspected not-measured data, not a physical resistance.
+                fields["pv_insulation_valid"] = int(raw < 65530)
+                if fields["pv_insulation_valid"]:
+                    fields["pv_insulation_kohm"] = raw
             fields["inverter_state"] = core["pvstatus"] & 0xff
             fields["inverter_mode"] = core["pvstatus"] >> 8
         if fields:

@@ -2,7 +2,7 @@
 
 All fields are integers. No tags are added to the legacy measurement. Optional measurements have the inverter serial as their name prefix, with the suffix listed below. No device serial or private network configuration is stored in this repository.
 
-The core measurement retains the 31 legacy fields, including raw scaling. Optional fields use the documented input register addresses (FC04, zero-based, high word first). **Optional registers are not yet hardware-validated.** A successful read, including zero, does not prove that the inverter implements a sensor. Do not treat these values as safety alarms without validating them against device behavior.
+The core measurement retains the 31 legacy fields, including raw scaling. Optional fields use the documented input register addresses (FC04, zero-based, high word first). All seven optional blocks responded on a MIN-family installation; field semantics are not universally hardware-validated. A successful read, including zero, does not prove that the inverter implements a sensor. Do not treat these values as safety alarms without validating them against device behavior.
 
 ## Diagnostics: `_diagnostics`
 
@@ -11,7 +11,9 @@ The core measurement retains the 31 legacy fields, including raw scaling. Option
 | inverter_state | 3000 low byte | 0 standby, 1 normal, 3 fault, 4 flash |
 | inverter_mode | 3000 high byte | Detailed operating mode, raw |
 | derating_mode | 3086 | Code, see below |
-| pv_insulation_kohm | 3087 | kΩ |
+| pv_insulation_raw | 3087 | Unmodified 16-bit word |
+| pv_insulation_valid | 3087 | 0 for suspected sentinel range 65530–65535; 1 otherwise (not a sensor capability guarantee) |
+| pv_insulation_kohm | 3087 | kΩ, omitted for suspected sentinel values |
 | dc_injection_r_raw / s / t | 3088–3090 | Raw; reported as tenths of mA in protocol transcription |
 | gfci_current_raw | 3091 | Raw; reported as mA |
 | dc_bus_voltage_raw | 3092 | Divide by 10 for V |
@@ -30,6 +32,8 @@ DC injection field names are `dc_injection_r_raw`, `dc_injection_s_raw`, and `dc
 
 Derating codes from protocol V1.24: 0 none; 1 high PV; 2 constant power; 3 high grid voltage; 4 high frequency; 5 DC source mode; 6 inverter temperature; 7 active power command; 8 load speed process; 9 reverse power over time; 10 internal temperature; 11 external temperature; 12 line impedance; 13 parallel anti-backflow; 14 local anti-backflow; 15 battery converter load priority; 16 CT error. Unknown codes remain raw. Confirm model-specific meanings before alerting.
 
+An observed insulation value of 65530 (0xFFFA) matches a not-measured sentinel reported by [another Growatt integration](https://github.com/0xAHA/Growatt_ModbusTCP/blob/main/custom_components/growatt_modbus/growatt_modbus.py). Grotter conservatively suppresses the physical field for 65530–65535 while retaining the original word. This policy is provisional for register 3087; a valid flag does not certify insulation health. Use the flag and avoid filling missing values with zero or previous readings in dashboards.
+
 ## Power quality: `_power_quality`
 
 | Field | Register | Interpretation |
@@ -37,7 +41,7 @@ Derating codes from protocol V1.24: 0 none; 1 high PV; 2 constant power; 3 high 
 | reactive_power_raw | 3021–3022 | Raw 32-bit word pair; tenths of var reported, signedness unconfirmed |
 | power_factor_raw | 3100 | Raw 0–20000, conversion not assumed |
 | output_power_percent | 3101 | Reported percentage |
-| max_output_power_raw | 3102–3103 | Divide by 10 for W |
+| max_output_power_raw | 3102–3103 | Divide by 10 for W when meaningful; zero observed during generation, do not interpret as a zero-watt limit |
 
 ## Smart meter: `_smart_meter`
 

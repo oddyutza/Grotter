@@ -72,6 +72,23 @@ class TestCollector(unittest.TestCase):
         self.assertEqual(status["diagnostics_failed_blocks"], 1)
         self.assertNotIn("smart_meter", groups)
 
+    def test_insulation_sentinel_preserves_raw(self):
+        cfg = replace(config(), power_quality=False)
+        for raw, valid in ((1234, 1), (65529, 1), (65530, 0), (65535, 0)):
+            def read(cfg, address, count, transaction=1):
+                return tuple(raw if a == 3087 else 0
+                             for a in range(address, address + count))
+            with patch("grotter.read_input", side_effect=read):
+                groups, status = grotter.collect_optional(cfg, {"pvstatus": 1})
+            fields = groups["diagnostics"]
+            self.assertEqual(status["diagnostics_up"], 1)
+            self.assertEqual(fields["pv_insulation_raw"], raw)
+            self.assertEqual(fields["pv_insulation_valid"], valid)
+            if valid:
+                self.assertEqual(fields["pv_insulation_kohm"], raw)
+            else:
+                self.assertNotIn("pv_insulation_kohm", fields)
+
     def test_optional_map_high_word_first(self):
         for blocks in grotter.OPTIONAL.values():
             for address, count, mapping in blocks:
