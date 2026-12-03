@@ -1499,7 +1499,7 @@
             "transformations": []
           }
         },
-        "description": "Inverter-side voltage; reference band is a visual guide, not compliance assessment.",
+        "description": "Inverter-side voltage. Romania · ANRE Order 46/2021, Art. 25 (230 V LV): green 207–241.5 V; orange 195.5–206.9 / 241.6–253 V; red outside 195.5–253 V. Visual reference only; compliance uses 10-minute averages over a week at the point of delivery.",
         "id": 501,
         "links": [],
         "title": "Inverter Grid Voltage L1",
@@ -1510,7 +1510,7 @@
             "fieldConfig": {
               "defaults": {
                 "color": {
-                  "mode": "palette-classic"
+                  "mode": "thresholds"
                 },
                 "custom": {
                   "axisBorderShow": false,
@@ -1521,8 +1521,8 @@
                   "barAlignment": 0,
                   "barWidthFactor": 0.6,
                   "drawStyle": "line",
-                  "fillOpacity": 5,
-                  "gradientMode": "opacity",
+                  "fillOpacity": 20,
+                  "gradientMode": "scheme",
                   "hideFrom": {
                     "legend": false,
                     "tooltip": false,
@@ -1543,7 +1543,7 @@
                     "mode": "none"
                   },
                   "thresholdsStyle": {
-                    "mode": "area"
+                    "mode": "off"
                   }
                 },
                 "decimals": 1,
@@ -1555,34 +1555,26 @@
                       "value": null
                     },
                     {
+                      "color": "orange",
+                      "value": 195.5
+                    },
+                    {
                       "color": "green",
                       "value": 207
                     },
                     {
+                      "color": "orange",
+                      "value": 241.6
+                    },
+                    {
                       "color": "red",
-                      "value": 253
+                      "value": 253.1
                     }
                   ]
                 },
                 "unit": "volt"
               },
-              "overrides": [
-                {
-                  "matcher": {
-                    "id": "byName",
-                    "options": "Grid Voltage"
-                  },
-                  "properties": [
-                    {
-                      "id": "color",
-                      "value": {
-                        "mode": "fixed",
-                        "fixedColor": "semi-dark-yellow"
-                      }
-                    }
-                  ]
-                }
-              ]
+              "overrides": []
             },
             "options": {
               "annotations": {
@@ -5721,7 +5713,7 @@
             "transformations": []
           }
         },
-        "description": "Historical meter voltage; Grotter uses inverter-side grid voltage. Reference band 207–253 V; visual guide, not compliance assessment.",
+        "description": "Historical meter voltage; new Grotter legacy points use inverter-side voltage. Romania · ANRE Order 46/2021, Art. 25 (230 V LV): green 207–241.5 V; orange 195.5–206.9 / 241.6–253 V; red outside 195.5–253 V. Visual reference only; compliance uses 10-minute averages over a week at the point of delivery.",
         "id": 505,
         "links": [],
         "title": "Legacy Grid Voltage L1",
@@ -5732,7 +5724,7 @@
             "fieldConfig": {
               "defaults": {
                 "color": {
-                  "mode": "palette-classic"
+                  "mode": "thresholds"
                 },
                 "custom": {
                   "axisBorderShow": false,
@@ -5743,8 +5735,8 @@
                   "barAlignment": 0,
                   "barWidthFactor": 0.6,
                   "drawStyle": "line",
-                  "fillOpacity": 5,
-                  "gradientMode": "opacity",
+                  "fillOpacity": 20,
+                  "gradientMode": "scheme",
                   "hideFrom": {
                     "legend": false,
                     "tooltip": false,
@@ -5765,7 +5757,7 @@
                     "mode": "none"
                   },
                   "thresholdsStyle": {
-                    "mode": "area"
+                    "mode": "off"
                   }
                 },
                 "decimals": 1,
@@ -5777,34 +5769,26 @@
                       "value": null
                     },
                     {
+                      "color": "orange",
+                      "value": 195.5
+                    },
+                    {
                       "color": "green",
                       "value": 207
                     },
                     {
+                      "color": "orange",
+                      "value": 241.6
+                    },
+                    {
                       "color": "red",
-                      "value": 253
+                      "value": 253.1
                     }
                   ]
                 },
                 "unit": "volt"
               },
-              "overrides": [
-                {
-                  "matcher": {
-                    "id": "byName",
-                    "options": "Grid Voltage"
-                  },
-                  "properties": [
-                    {
-                      "id": "color",
-                      "value": {
-                        "mode": "fixed",
-                        "fixedColor": "semi-dark-yellow"
-                      }
-                    }
-                  ]
-                }
-              ]
+              "overrides": []
             },
             "options": {
               "annotations": {
@@ -7723,7 +7707,7 @@
     "timezone": "browser",
     "to": "now"
   },
-  "title": "Grotter Solar Monitor V4.5 (Generic)",
+  "title": "Grotter Solar Monitor V4.6 (Generic)",
   "variables": [
     {
       "kind": "DatasourceVariable",

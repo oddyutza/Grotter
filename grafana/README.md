@@ -1,6 +1,6 @@
-# Grotter Solar Monitor V4.5
+# Grotter Solar Monitor V4.6
 
-A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the local V4.5 design (V4.4 layout plus compact fault/warning labels). Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
+A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the local V4.6 design. Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
 
 ## Import
 
@@ -53,6 +53,18 @@ At least two samples per required counter are needed. Negative deltas, obvious c
 ## Fault and warning labels
 
 V4.5 keeps the existing panel dimensions and raw queries while adding compact, separate mappings for fault and warning main codes from the MIN 2500–6000TL-XH manual. See [the complete code reference and scope](../docs/metrics.md#min-tl-xh-fault-and-warning-labels). Nonzero Modbus-to-display equivalence is not hardware-validated; verify the codes on your model. Other Growatt families may differ. Unknown codes remain numeric and missing readings remain missing.
+
+## Grid voltage colors — Romania (ANRE)
+
+The native and legacy grid-voltage charts use the Romanian 230 V low-voltage reference bands, based on ANRE Order 46/2021, art. 25(2): 95% of 10-minute averaged values within 207–241.5 V and all such values within 195.5–253 V in any week, under normal operating conditions excluding interruptions, at the point of delivery.
+
+| Color | Sample voltage (0.1 V resolution) |
+| --- | --- |
+| Green | 207–241.5 V |
+| Orange | 195.5–206.9 V or 241.6–253 V |
+| Red | Below 195.5 V or above 253 V |
+
+These are **visual reference thresholds**, not a regulatory compliance test. Charts show sampled inverter/meter values, not the mandated 10-minute averages or a certified measurement at the point of delivery. Adjust thresholds to the applicable jurisdiction and nominal voltage outside Romania. See [ANRE standard, art. 25](https://lege6.ro/app/document/haydsnjvgm4a/art-25-calitatea-curbei-de-tensiune-ordin-46-2021?_fl=1&dp=gm4tqmjug4ztmoi).
 
 ## Validation
 
