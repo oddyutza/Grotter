@@ -3306,7 +3306,7 @@
             "transformations": []
           }
         },
-        "description": "Latest reading within the last 3 minutes; no stale value is substituted.",
+        "description": "Latest reading within the last 3 minutes; no stale value is substituted. Suggested labels from Growatt MIN 2500–6000TL-XH manual, sections 11.2–11.4. Nonzero Modbus-to-display code equivalence is not hardware-validated. Other models/firmware may differ; verify against the inverter and its manual. Unknown codes remain numeric.",
         "id": 703,
         "links": [],
         "title": "Fault Code",
@@ -3342,6 +3342,91 @@
                         "text": "None",
                         "color": "green",
                         "index": 0
+                      },
+                      "201": {
+                        "text": "201 · Leakage high",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "202": {
+                        "text": "202 · PV overvoltage",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "203": {
+                        "text": "203 · PV insulation",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "300": {
+                        "text": "300 · Grid voltage",
+                        "color": "red",
+                        "index": 4
+                      },
+                      "302": {
+                        "text": "302 · No AC grid",
+                        "color": "red",
+                        "index": 5
+                      },
+                      "303": {
+                        "text": "303 · PE voltage",
+                        "color": "red",
+                        "index": 6
+                      },
+                      "304": {
+                        "text": "304 · Grid frequency",
+                        "color": "red",
+                        "index": 7
+                      },
+                      "402": {
+                        "text": "402 · DC injection",
+                        "color": "red",
+                        "index": 8
+                      },
+                      "404": {
+                        "text": "404 · Bus sampling",
+                        "color": "red",
+                        "index": 9
+                      },
+                      "405": {
+                        "text": "405 · Relay fault",
+                        "color": "red",
+                        "index": 10
+                      },
+                      "407": {
+                        "text": "407 · Self-test failed",
+                        "color": "red",
+                        "index": 11
+                      },
+                      "408": {
+                        "text": "408 · Overtemp",
+                        "color": "red",
+                        "index": 12
+                      },
+                      "409": {
+                        "text": "409 · Bus overvoltage",
+                        "color": "red",
+                        "index": 13
+                      },
+                      "411": {
+                        "text": "411 · DSP/M3 comms",
+                        "color": "red",
+                        "index": 14
+                      },
+                      "414": {
+                        "text": "414 · EEPROM fault",
+                        "color": "red",
+                        "index": 15
+                      },
+                      "417": {
+                        "text": "417 · DSP/M3 mismatch",
+                        "color": "red",
+                        "index": 16
+                      },
+                      "420": {
+                        "text": "420 · GFCI fault",
+                        "color": "red",
+                        "index": 17
                       }
                     }
                   }
@@ -3404,7 +3489,7 @@
             "transformations": []
           }
         },
-        "description": "Latest reading within the last 3 minutes; no stale value is substituted.",
+        "description": "Latest reading within the last 3 minutes; no stale value is substituted. Suggested labels from Growatt MIN 2500–6000TL-XH manual, sections 11.2–11.4. Nonzero Modbus-to-display code equivalence is not hardware-validated. Other models/firmware may differ; verify against the inverter and its manual. Unknown codes remain numeric.",
         "id": 704,
         "links": [],
         "title": "Warning Code",
@@ -3440,6 +3525,41 @@
                         "text": "None",
                         "color": "green",
                         "index": 0
+                      },
+                      "203": {
+                        "text": "203 · PV short",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "204": {
+                        "text": "204 · Dry contact",
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "205": {
+                        "text": "205 · PV boost fault",
+                        "color": "orange",
+                        "index": 3
+                      },
+                      "207": {
+                        "text": "207 · USB overcurrent",
+                        "color": "orange",
+                        "index": 4
+                      },
+                      "401": {
+                        "text": "401 · Meter comms",
+                        "color": "orange",
+                        "index": 5
+                      },
+                      "404": {
+                        "text": "404 · EEPROM warning",
+                        "color": "orange",
+                        "index": 6
+                      },
+                      "405": {
+                        "text": "405 · Firmware mismatch",
+                        "color": "orange",
+                        "index": 7
                       }
                     }
                   }
@@ -3863,7 +3983,7 @@
             "transformations": []
           }
         },
-        "description": "Raw codes; not magnitudes. Use live cards and Grotter metrics documentation to interpret.",
+        "description": "Raw codes; not magnitudes. Use live cards and Grotter metrics documentation to interpret. Suggested labels from Growatt MIN 2500–6000TL-XH manual, sections 11.2–11.4. Nonzero Modbus-to-display code equivalence is not hardware-validated. Other models/firmware may differ; verify against the inverter and its manual. Unknown codes remain numeric. Fault and warning tooltip mappings are separate; plot values remain raw.",
         "id": 708,
         "links": [],
         "title": "Derating / Fault / Warning Codes",
@@ -3950,6 +4070,88 @@
                         "mode": "fixed",
                         "fixedColor": "red"
                       }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "type": "value",
+                          "options": {
+                            "0": {
+                              "text": "None",
+                              "index": 0
+                            },
+                            "201": {
+                              "text": "201 · Leakage high",
+                              "index": 1
+                            },
+                            "202": {
+                              "text": "202 · PV overvoltage",
+                              "index": 2
+                            },
+                            "203": {
+                              "text": "203 · PV insulation",
+                              "index": 3
+                            },
+                            "300": {
+                              "text": "300 · Grid voltage",
+                              "index": 4
+                            },
+                            "302": {
+                              "text": "302 · No AC grid",
+                              "index": 5
+                            },
+                            "303": {
+                              "text": "303 · PE voltage",
+                              "index": 6
+                            },
+                            "304": {
+                              "text": "304 · Grid frequency",
+                              "index": 7
+                            },
+                            "402": {
+                              "text": "402 · DC injection",
+                              "index": 8
+                            },
+                            "404": {
+                              "text": "404 · Bus sampling",
+                              "index": 9
+                            },
+                            "405": {
+                              "text": "405 · Relay fault",
+                              "index": 10
+                            },
+                            "407": {
+                              "text": "407 · Self-test failed",
+                              "index": 11
+                            },
+                            "408": {
+                              "text": "408 · Overtemp",
+                              "index": 12
+                            },
+                            "409": {
+                              "text": "409 · Bus overvoltage",
+                              "index": 13
+                            },
+                            "411": {
+                              "text": "411 · DSP/M3 comms",
+                              "index": 14
+                            },
+                            "414": {
+                              "text": "414 · EEPROM fault",
+                              "index": 15
+                            },
+                            "417": {
+                              "text": "417 · DSP/M3 mismatch",
+                              "index": 16
+                            },
+                            "420": {
+                              "text": "420 · GFCI fault",
+                              "index": 17
+                            }
+                          }
+                        }
+                      ]
                     }
                   ]
                 },
@@ -3965,6 +4167,48 @@
                         "mode": "fixed",
                         "fixedColor": "orange"
                       }
+                    },
+                    {
+                      "id": "mappings",
+                      "value": [
+                        {
+                          "type": "value",
+                          "options": {
+                            "0": {
+                              "text": "None",
+                              "index": 0
+                            },
+                            "203": {
+                              "text": "203 · PV short",
+                              "index": 1
+                            },
+                            "204": {
+                              "text": "204 · Dry contact",
+                              "index": 2
+                            },
+                            "205": {
+                              "text": "205 · PV boost fault",
+                              "index": 3
+                            },
+                            "207": {
+                              "text": "207 · USB overcurrent",
+                              "index": 4
+                            },
+                            "401": {
+                              "text": "401 · Meter comms",
+                              "index": 5
+                            },
+                            "404": {
+                              "text": "404 · EEPROM warning",
+                              "index": 6
+                            },
+                            "405": {
+                              "text": "405 · Firmware mismatch",
+                              "index": 7
+                            }
+                          }
+                        }
+                      ]
                     }
                   ]
                 }
@@ -7479,7 +7723,7 @@
     "timezone": "browser",
     "to": "now"
   },
-  "title": "Grotter Solar Monitor V4.4 (Generic)",
+  "title": "Grotter Solar Monitor V4.5 (Generic)",
   "variables": [
     {
       "kind": "DatasourceVariable",

@@ -1,6 +1,6 @@
-# Grotter Solar Monitor V4.4
+# Grotter Solar Monitor V4.5
 
-A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the local V4.4 design (a layout-only simplification of the validated V4.3). Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
+A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the local V4.5 design (V4.4 layout plus compact fault/warning labels). Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
 
 ## Import
 
@@ -50,6 +50,10 @@ Solar self-use and counterfactual costs assume no battery or other behind-the-me
 
 At least two samples per required counter are needed. Negative deltas, obvious counter-range inconsistencies and invalid ratio denominators produce no result. Some counter resets can escape detection. Data gaps and exact time boundaries are not reconstructed or interpolated. Core production history may extend further back than native smart-meter history; compare balance quantities only where their coverage is comparable. A short interval is subject to 0.1 kWh counter quantization. No data does not mean zero energy.
 
+## Fault and warning labels
+
+V4.5 keeps the existing panel dimensions and raw queries while adding compact, separate mappings for fault and warning main codes from the MIN 2500–6000TL-XH manual. See [the complete code reference and scope](../docs/metrics.md#min-tl-xh-fault-and-warning-labels). Nonzero Modbus-to-display equivalence is not hardware-validated; verify the codes on your model. Other Growatt families may differ. Unknown codes remain numeric and missing readings remain missing.
+
 ## Validation
 
-The local V4.3 has been imported successfully on one Grafana installation. V4.4 removes two redundant cards and arranges the six remaining economics cards in a 3 × 2 grid, with all retained panel definitions unchanged. The local V4.4 layout and generic import still need live verification. This generic dashboard has been checked for JSON structure, unique panel IDs, grid bounds, overlapping positions, valid layout references, variable substitutions and removal of private identifiers. Live generic import and query execution remain to be verified.
+The local V4.3 has been imported successfully on one Grafana installation. V4.4 removes two redundant cards and arranges the six remaining economics cards in a 3 × 2 grid, with all retained panel definitions unchanged. V4.5 adds presentation-only value mappings to the two live code cards and historical code plot. Nonzero code semantics and the new formatting still need live verification; the generic import is not yet validated. This generic dashboard has been checked for JSON structure, unique panel IDs, grid bounds, overlapping positions, valid layout references, variable substitutions and removal of private identifiers. Live generic import and query execution remain to be verified.

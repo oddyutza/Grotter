@@ -134,7 +134,7 @@ References: [Growatt 3000-range register map](https://mbmap.nobrega.me/devices/g
 
 ## Grafana dashboard
 
-Import the [Grotter Solar Monitor V4.4 dashboard](grafana/grotter-solar-monitor-v4.json) using the [setup guide](grafana/README.md). The portable dashboard uses a selectable InfluxDB datasource and configurable inverter/logger serials and retention policy. It includes selected-range energy balance and estimated energy economics, with editable import/export tariffs and currency. Legacy history is optional; no collector changes are required.
+Import the [Grotter Solar Monitor V4.5 dashboard](grafana/grotter-solar-monitor-v4.json) using the [setup guide](grafana/README.md). The portable dashboard uses a selectable InfluxDB datasource and configurable inverter/logger serials and retention policy. It includes selected-range energy balance and estimated energy economics, with editable import/export tariffs and currency. Legacy history is optional; no collector changes are required.
 
 ## Development
 

@@ -114,3 +114,46 @@ Group status is absent if disabled or if no core sample was available. Legacy me
 - [Growatt 3000-range register map](https://mbmap.nobrega.me/devices/growatt/min-mic-mod/)
 - [Growatt V1.24 protocol transcription](https://voltrus.id/registers/growatt/inverter-modbus-rtu-protocol-ii/)
 - [Grott project](https://github.com/johanmeijer/grott) for legacy field compatibility.
+
+## MIN TL-XH fault and warning labels
+
+The dashboard uses compact, model-specific labels based on the [Growatt MIN 2500–6000TL-XH installation and operation manual (GR-UM-171-A-02, sections 11.2–11.4, printed pages 47–49)](https://growatt.tech/wp-content/uploads/shared-files/MIN-2500-6000TL-XH-User-Manual-EN-202201.pdf#page=27). These are OLED/display error and warning codes. The Modbus V1.24 register map identifies FC04 registers 3105 and 3106 as the fault and warning main codes, but equivalence to the displayed codes for nonzero readings has not been validated on hardware. Labels are provisional interpretations for this series, not a universal Growatt fault dictionary. Verify against the device and its model-specific documentation; remove the value mappings for other series if not verified. Do not use these labels as safety alarms or repair instructions.
+
+Fault and warning values use separate mappings: the same number can mean different things. Unmapped values remain numeric; a missing reading is not a zero code. Raw values and subcodes in InfluxDB are unchanged. Historical numeric plots retain their original series; field-specific mappings are provided for formatted values in tooltips/legend where supported by Grafana.
+
+### Fault main code (3105)
+
+| Code | Dashboard label | Meaning |
+| --- | --- | --- |
+| 0 | None | No code reported |
+| 201 | 201 · Leakage high | Excess leakage current |
+| 202 | 202 · PV overvoltage | Excessive DC input voltage |
+| 203 | 203 · PV insulation | Insulation problem on PV side |
+| 300 | 300 · Grid voltage | AC grid voltage outside allowed limits |
+| 302 | 302 · No AC grid | Missing AC connection |
+| 303 | 303 · PE voltage | Excessive neutral-to-protective-earth voltage |
+| 304 | 304 · Grid frequency | AC grid frequency outside allowed limits |
+| 402 | 402 · DC injection | Excess DC component in output current |
+| 404 | 404 · Bus sampling | DC bus sampling failure |
+| 405 | 405 · Relay fault | Relay failure |
+| 407 | 407 · Self-test failed | Automatic test unsuccessful |
+| 408 | 408 · Overtemp | Excessive temperature |
+| 409 | 409 · Bus overvoltage | Excessive DC bus voltage |
+| 411 | 411 · DSP/M3 comms | Communication failure between DSP and M3 |
+| 414 | 414 · EEPROM fault | EEPROM failure |
+| 417 | 417 · DSP/M3 mismatch | Disagreement between DSP and redundant M3 measurements |
+| 420 | 420 · GFCI fault | Ground-fault current interrupter failure |
+
+### Warning main code (3106)
+
+| Code | Dashboard label | Meaning |
+| --- | --- | --- |
+| 0 | None | No code reported |
+| 203 | 203 · PV short | Short circuit in PV1 or PV2 |
+| 204 | 204 · Dry contact | Dry-contact function abnormal |
+| 205 | 205 · PV boost fault | PV1/PV2 boost stage failure |
+| 207 | 207 · USB overcurrent | Excess USB current |
+| 401 | 401 · Meter comms | Communication problem between inverter and meter |
+| 404 | 404 · EEPROM warning | EEPROM abnormality |
+| 405 | 405 · Firmware mismatch | Inconsistent firmware versions |
+
