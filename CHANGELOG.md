@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- Add optional per-counter migration offsets for legacy cumulative import/export energy fields, in raw tenths of kWh.
+- Preserve unmodified extended FC04 counters; no database history rewrite or extra Modbus requests.
+- Blank offsets omit energy fields; explicit zero uses raw counters. Missing or out-of-range values are omitted.
+- Add legacy energy availability health, configuration validation and unit tests.
+- Offsets align baselines only; gaps, source discrepancies and counter resets require independent review.
+
 ## 0.3.0
 
 - Add opt-in partial Grott T060120 compatibility using existing FC04 grid import/export and inverter voltage/frequency readings.

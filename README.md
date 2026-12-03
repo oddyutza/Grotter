@@ -10,7 +10,7 @@ Grotter is an independent collector, not a fork or proxy of Grott. It does not d
 
 ## Status
 
-**0.3.0 — optional partial Grott smart-meter compatibility, plus core telemetry, diagnostics, power quality and collector health.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. All four core blocks and continuity of energy and operating-time counters have been confirmed on one installation. All seven optional FC04 blocks also responded on that installation, including nonzero meter energy counters and a reported anti-backflow derating code. Core and extended InfluxDB writes, transient read recovery and nonzero grid import have been confirmed on that installation. Legacy meter output is new in 0.3.0 and requires live validation; nonzero export and nighttime availability remain unverified. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
+**0.3.1 — optional partial Grott smart-meter compatibility, plus core telemetry, diagnostics, power quality and collector health.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. All four core blocks and continuity of energy and operating-time counters have been confirmed on one installation. All seven optional FC04 blocks also responded on that installation, including nonzero meter energy counters and a reported anti-backflow derating code. Core and extended InfluxDB writes, transient read recovery and nonzero grid import have been confirmed on that installation. Legacy meter output has been exercised on one installation. Configurable energy offsets are new in 0.3.1 and require live validation; nonzero export and nighttime availability remain unverified. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
 
 ## Requirements
 
@@ -68,7 +68,21 @@ This additionally writes a point to the existing `<datalogserial>` measurement, 
 
 The supported legacy fields are `pos_act_power`, `rev_act_power`, `pos_rev_act_power`, `voltage_l1`, `frequency`, `pvserial` and `datalogserial`. All three power aliases retain the same signed net power (import minus export), in tenths of W. Voltage and frequency are inverter-side grid readings, not measurements directly from the meter. Frequency is converted from hundredths to tenths of Hz with integer rounding. If either import or export is missing, all three aliases are omitted, not filled with zero; voltage/frequency can still be written. Collector health exposes legacy power availability and write success.
 
-This is **partial compatibility**, not a full T060120 decoder. Meter PF, phase currents, apparent/reactive power and cumulative meter energy are deliberately not populated: inverter-side values are not equivalent, and cumulative energy counters can have a different baseline. Existing historical fields remain untouched. Nighttime telemetry depends on the inverter/gateway continuing to respond to core FC04 reads. See [field provenance](docs/metrics.md#legacy-meter-datalogserial) before enabling.
+This is **partial compatibility**, not a full T060120 decoder. Meter PF, phase currents and apparent/reactive power are deliberately not populated: inverter-side values are not equivalent. Cumulative energy is optionally projected as described below. Existing historical fields remain untouched. Nighttime telemetry depends on the inverter/gateway continuing to respond to core FC04 reads. See [field provenance](docs/metrics.md#legacy-meter-datalogserial) before enabling.
+
+### Optional cumulative energy continuity
+
+The inverter's FC04 cumulative import/export counters may differ from the original meter's lifetime counters. To enable the legacy `pos_act_energy` and/or `rev_act_energy` fields, configure an explicit signed integer offset for each counter under the existing `[features]` section:
+
+```ini
+# Example values only; calculate from your own migration readings.
+legacy_import_energy_offset = 1000
+legacy_export_energy_offset = 0
+```
+
+All offsets are in raw tenths of kWh. Compute each as **last legacy raw counter minus first reliable FC04 raw counter** at the migration anchor. For exact continuity use readings for the same instant if available. A blank option disables the corresponding legacy energy field; explicit zero uses the unadjusted FC04 counter. No automatic baseline guessing or historical rewriting is performed. Keep the chosen offsets unchanged across restarts.
+
+Each emitted cumulative field equals the current FC04 counter plus its configured offset. An absent read or an out-of-range adjusted total is omitted. Raw FC04 energy values remain unchanged in `<pvserial>_smart_meter`. The offset only aligns baselines: it does not recover energy from a telemetry outage or correct differences between the meters. Check physical meter totals independently for billing. Counter resets/wraparound are not automatically repaired; monitor raw totals and review offsets manually if the source changes or resets. The collector reports `legacy_meter_energy_up` when either offset is configured.
 
 ## Migrating from Grott
 

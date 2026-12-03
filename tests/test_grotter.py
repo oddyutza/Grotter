@@ -106,6 +106,86 @@ class TestCollector(unittest.TestCase):
             self.assertIn("rev_act_power={}i".format(expected),
                           grotter.line_protocol("TESTLOGGER", fields, 123))
 
+    def test_legacy_energy_explicit_offsets_and_integer_scaling(self):
+        core = {"pvserial": "TESTPV", "datalogserial": "TESTLOGGER",
+                "pvgridvoltage": 2400, "pvfrequentie": 5000}
+        meter = {"grid_import_energy_total_raw": 1000,
+                 "grid_export_energy_total_raw": 200}
+        fields = grotter.legacy_meter_fields(core, meter, 500, -100)
+        self.assertEqual(fields["pos_act_energy"], 1500)
+        self.assertEqual(fields["rev_act_energy"], 100)
+        self.assertNotIn("pos_act_power", fields)
+        meter["grid_import_energy_total_raw"] += 1
+        self.assertEqual(grotter.legacy_meter_fields(core, meter, 500, -100)
+                         ["pos_act_energy"], 1501)
+        fields = grotter.legacy_meter_fields(core, meter, 0)
+        self.assertEqual(fields["pos_act_energy"], 1001)
+        self.assertNotIn("rev_act_energy", fields)
+        self.assertIn("pos_act_energy=1001i",
+                      grotter.line_protocol("TESTLOGGER", fields, 123))
+
+    def test_legacy_energy_missing_or_invalid_is_omitted(self):
+        core = {"pvserial": "TESTPV", "datalogserial": "TESTLOGGER",
+                "pvgridvoltage": 2400, "pvfrequentie": 5000}
+        self.assertNotIn("pos_act_energy", grotter.legacy_meter_fields(core, {}, 500))
+        meter = {"grid_import_energy_total_raw": 1,
+                 "grid_export_energy_total_raw": 2}
+        fields = grotter.legacy_meter_fields(core, meter, -2, 2**63 - 1)
+        self.assertNotIn("pos_act_energy", fields)
+        self.assertNotIn("rev_act_energy", fields)
+
+    def test_legacy_energy_config(self):
+        cfg = grotter.Config.load("grotter.example.ini")
+        self.assertIsNone(cfg.legacy_import_energy_offset)
+        self.assertIsNone(cfg.legacy_export_energy_offset)
+        p = configparser.ConfigParser()
+        p.read("grotter.example.ini")
+        p["features"]["legacy_import_energy_offset"] = "0"
+        p["features"]["legacy_export_energy_offset"] = "-100"
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "config.ini"
+            def load():
+                with path.open("w") as f:
+                    p.write(f)
+                return grotter.Config.load(path)
+            with self.assertRaisesRegex(ValueError, "require legacy_meter"):
+                load()
+            p["features"]["legacy_meter"] = "true"
+            p["features"]["smart_meter"] = "true"
+            cfg = load()
+            self.assertEqual(cfg.legacy_import_energy_offset, 0)
+            self.assertEqual(cfg.legacy_export_energy_offset, -100)
+            p["features"]["legacy_import_energy_offset"] = "1.5"
+            with self.assertRaises(ValueError):
+                load()
+
+    def test_legacy_energy_poll_with_partial_energy_failure(self):
+        cfg = replace(config(), smart_meter=True, legacy_meter=True,
+                      legacy_import_energy_offset=500, legacy_export_energy_offset=0)
+        for fail in (False, True):
+            def read(cfg, address, count, transaction=1):
+                if fail and address == 3067:
+                    raise grotter.ModbusError("energy unavailable")
+                values = {3070: 1000, 3074: 200, 3042: 100}
+                return tuple(values.get(a, 0) for a in range(address, address + count))
+            with patch("grotter.read_input", side_effect=read) as reader, \
+                    patch("grotter.write_influx") as writer:
+                grotter.poll(cfg)
+            self.assertEqual(reader.call_count, 11)
+            legacy = [c.args[1] for c in writer.call_args_list
+                      if c.kwargs.get("measurement") == "TESTLOGGER"][0]
+            self.assertEqual(legacy["pos_act_power"], 100)
+            health = writer.call_args_list[-1].args[1]
+            self.assertEqual(health["legacy_meter_energy_up"], int(not fail))
+            self.assertEqual(health["legacy_meter_up"], int(not fail))
+            self.assertEqual(health["legacy_meter_write_ok"], 1)
+            if fail:
+                self.assertNotIn("pos_act_energy", legacy)
+                self.assertNotIn("rev_act_energy", legacy)
+            else:
+                self.assertEqual(legacy["pos_act_energy"], 1500)
+                self.assertEqual(legacy["rev_act_energy"], 200)
+
     def test_legacy_meter_missing_power_is_not_zero(self):
         core = {"pvserial": "TESTPV", "datalogserial": "TESTLOGGER",
                 "pvgridvoltage": 2400, "pvfrequentie": 5005}

@@ -1,4 +1,4 @@
-# Metrics (0.3.0)
+# Metrics (0.3.1)
 
 Numeric fields are integers; serial fields are strings. No tags are added to either legacy measurement. Optional measurements have the inverter serial as their name prefix, with the suffix listed below. No device serial or private network configuration is stored in this repository.
 
@@ -70,13 +70,15 @@ Opt-in with `smart_meter = true` and `legacy_meter = true`. The output is a part
 | pos_rev_act_power | Same signed net power | signed 0.1 W |
 | voltage_l1 | 3026, inverter-side voltage | 0.1 V |
 | frequency | 3025, inverter-side frequency, (raw + 5) // 10 | 0.1 Hz |
+| pos_act_energy | 3069–3070 + configured import offset (optional) | 0.1 kWh |
+| rev_act_energy | 3073–3074 + configured export offset (optional) | 0.1 kWh |
 | pvserial / datalogserial | Configuration | string |
 
 Positive is import; negative is export. The three aliases intentionally contain identical signed values, preserving the historical Grott convention (rather than clamping them independently). Import has been validated with live FC04 readings; negative export mapping is tested synthetically but not yet confirmed on a generating installation with export enabled.
 
 If either power field is missing, all three aliases are omitted. Voltage and frequency can still be written from the successful core read. A failed core read prevents this legacy point from being written. No stale samples or invented zeros are inserted.
 
-The physical meter's power factor, phase currents, apparent/reactive power, other phase voltages and cumulative energy counters are not supplied. Inverter-side energy totals can have a different baseline and remain only in the extended smart-meter measurement. Historical legacy fields are not deleted or rewritten. Verify provenance and nighttime availability before using the legacy output for billing or alerts.
+The physical meter's power factor, phase currents, apparent/reactive power and other phase voltages are not supplied. Cumulative import/export fields are opt-in independently through signed integer `legacy_import_energy_offset` and `legacy_export_energy_offset` in `[features]`. Blank means omitted; zero means use the raw inverter counter as-is. The output is raw FC04 plus offset, not a physical meter reading. Missing reads or adjusted totals outside the nonnegative signed 64-bit range are omitted. Raw counters remain unchanged in the extended measurement. Offsets align historical baselines but do not recover gaps, resolve measurement discrepancies or automatically handle counter resets/wraparound. Historical legacy fields are not deleted or rewritten. Verify provenance and nighttime availability before using the legacy output for billing or alerts.
 
 ## Collector health: `_collector`
 
@@ -93,7 +95,8 @@ The physical meter's power factor, phase currents, apparent/reactive power, othe
 | diagnostics_failed_blocks / power_quality_failed_blocks / smart_meter_failed_blocks | Failed blocks in this cycle |
 | legacy_meter_power_up | 1 when both import and export readings are available; 0 otherwise |
 | legacy_meter_write_ok | 1 when the legacy point was written, including partial voltage/frequency points; 0 otherwise |
-| legacy_meter_up | 1 when the legacy point was written with all supported fields; 0 otherwise |
+| legacy_meter_energy_up | Present when at least one energy offset is configured; 1 when all configured energy fields are available; 0 otherwise |
+| legacy_meter_up | 1 when the legacy point was written with power and all configured energy fields; 0 otherwise |
 
 Group status is absent if disabled or if no core sample was available. Legacy meter health is present whenever legacy mode is enabled, including core failures. Successful optional fields are written independently of failures in other blocks. Health is attempted even when the inverter is offline; database failure may prevent the health point itself from arriving. Counters reset on process restart. Read failure counters count exhausted block/cycle failures, not recovered retry attempts; recovered attempts are logged in journald. For monitoring use a no-data alert as well as an explicit modbus_up alert; nighttime inverter sleep may be expected.
 

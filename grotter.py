@@ -14,8 +14,9 @@ import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
+from typing import Optional
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 LOG = logging.getLogger("grotter")
 TRANSACTIONS = itertools.count(1)
 
@@ -131,6 +132,8 @@ class Config:
     retries: int = 2
     retry_delay: float = 2
     legacy_meter: bool = False
+    legacy_import_energy_offset: Optional[int] = None
+    legacy_export_energy_offset: Optional[int] = None
 
     @classmethod
     def load(cls, path):
@@ -138,6 +141,10 @@ class Config:
         with open(path, encoding="utf-8") as file:
             parser.read_file(file)
         m, d, i = parser["modbus"], parser["device"], parser["influxdb"]
+        def energy_offset(key):
+            value = parser.get("features", key, fallback="").strip()
+            return int(value) if value else None
+
         cfg = cls(
             m["host"].strip(), m.getint("port", 502), m.getint("unit_id", 1),
             m.getfloat("timeout", 15), m.getfloat("interval", 60),
@@ -155,6 +162,8 @@ class Config:
             m.getint("retries", 2),
             m.getfloat("retry_delay", 2),
             parser.getboolean("features", "legacy_meter", fallback=False),
+            energy_offset("legacy_import_energy_offset"),
+            energy_offset("legacy_export_energy_offset"),
         )
         if not cfg.host or not 1 <= cfg.port <= 65535 or not 1 <= cfg.unit <= 247:
             raise ValueError("Invalid Modbus host, port or unit ID")
@@ -171,6 +180,12 @@ class Config:
         for value in (cfg.pvserial, cfg.datalogserial, cfg.database):
             if not value or any(c in value for c in "\r\n"):
                 raise ValueError("Serials and database must be nonempty single-line values")
+        for offset in (cfg.legacy_import_energy_offset, cfg.legacy_export_energy_offset):
+            if offset is not None:
+                if not cfg.legacy_meter:
+                    raise ValueError("Legacy energy offsets require legacy_meter = true")
+                if not -(2**63) <= offset <= 2**63 - 1:
+                    raise ValueError("Legacy energy offset outside signed 64-bit range")
         if cfg.legacy_meter:
             if not cfg.smart_meter:
                 raise ValueError("legacy_meter requires smart_meter = true")
@@ -327,12 +342,13 @@ def collect_optional(cfg, core):
     return groups, status
 
 
-def legacy_meter_fields(core, meter):
+def legacy_meter_fields(core, meter, import_energy_offset=None, export_energy_offset=None):
     """Project FC04 values into a *partial* Grott T060120 schema.
 
     The three legacy power aliases all retain the same signed value.
     Voltage and frequency originate at the inverter, not the physical meter.
-    Never substitute inverter current, PF, reactive power or energy totals.
+    Never substitute inverter current, PF or reactive power. Cumulative energy
+    uses FC04 counters only with explicit user-supplied migration offsets.
     """
     fields = {
         "pvserial": core["pvserial"],
@@ -344,7 +360,38 @@ def legacy_meter_fields(core, meter):
     if "grid_import_power_raw" in meter and "grid_export_power_raw" in meter:
         net = meter["grid_import_power_raw"] - meter["grid_export_power_raw"]
         fields.update(pos_act_power=net, rev_act_power=net, pos_rev_act_power=net)
+    for target, source, offset in (
+        ("pos_act_energy", "grid_import_energy_total_raw", import_energy_offset),
+        ("rev_act_energy", "grid_export_energy_total_raw", export_energy_offset),
+    ):
+        if offset is None or source not in meter:
+            continue
+        total = meter[source] + offset
+        if 0 <= total <= 2**63 - 1:
+            fields[target] = total
+        else:
+            LOG.warning("Legacy energy %s outside valid integer range; omitted", target)
     return fields
+
+
+def configured_legacy_energy_fields(cfg):
+    return tuple(name for name, offset in (
+        ("pos_act_energy", cfg.legacy_import_energy_offset),
+        ("rev_act_energy", cfg.legacy_export_energy_offset),
+    ) if offset is not None)
+
+
+def project_legacy_meter(cfg, core, meter):
+    return legacy_meter_fields(core, meter, cfg.legacy_import_energy_offset,
+                               cfg.legacy_export_energy_offset)
+
+
+def legacy_meter_status(cfg, fields):
+    status = {"legacy_meter_power_up": int("pos_rev_act_power" in fields)}
+    expected = configured_legacy_energy_fields(cfg)
+    if expected:
+        status["legacy_meter_energy_up"] = int(all(name in fields for name in expected))
+    return status
 
 
 def escape_key(value, field=False):
@@ -400,8 +447,8 @@ def poll(cfg, state=None):
     health = {"modbus_up": 0, "core_write_ok": 0}
     core_error = None
     if cfg.legacy_meter:
-        health.update(legacy_meter_power_up=0, legacy_meter_write_ok=0,
-                      legacy_meter_up=0)
+        health.update(legacy_meter_status(cfg, {}))
+        health.update(legacy_meter_write_ok=0, legacy_meter_up=0)
     try:
         try:
             fields = collect(cfg)
@@ -434,13 +481,14 @@ def poll(cfg, state=None):
                     LOG.warning("%s database write failed: %s", group, exc)
 
             if cfg.legacy_meter:
-                legacy = legacy_meter_fields(fields, groups.get("smart_meter", {}))
-                health["legacy_meter_power_up"] = int("pos_rev_act_power" in legacy)
+                legacy = project_legacy_meter(cfg, fields, groups.get("smart_meter", {}))
+                health.update(legacy_meter_status(cfg, legacy))
                 try:
                     write_influx(cfg, legacy, time.time_ns(),
                                  measurement=cfg.datalogserial)
                     health["legacy_meter_write_ok"] = 1
-                    health["legacy_meter_up"] = health["legacy_meter_power_up"]
+                    health["legacy_meter_up"] = int(health["legacy_meter_power_up"]
+                                                    and health.get("legacy_meter_energy_up", 1))
                 except Exception as exc:
                     state.influx_errors_total += 1
                     LOG.warning("Legacy meter database write failed: %s", exc)
@@ -491,9 +539,9 @@ def main():
             groups, status = collect_optional(cfg, fields)
             result = {"core": fields, **groups, "optional_status": status}
             if cfg.legacy_meter:
-                legacy = legacy_meter_fields(fields, groups.get("smart_meter", {}))
+                legacy = project_legacy_meter(cfg, fields, groups.get("smart_meter", {}))
                 result["legacy_meter"] = legacy
-                status["legacy_meter_power_up"] = int("pos_rev_act_power" in legacy)
+                status.update(legacy_meter_status(cfg, legacy))
             print(json.dumps(result, indent=2, sort_keys=True))
             return 0
         if args.once:
