@@ -12,9 +12,9 @@ import struct
 import time
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 LOG = logging.getLogger("grotter")
 
 # Growatt MIN TL-X / TL-XH, input registers (FC04).
@@ -53,6 +53,58 @@ FIELDS = {
 }
 BLOCKS = ((3000, 11), (3023, 15), (3047, 16), (3093, 2))
 
+# Optional profiles: (address, count, {field: (address, words)}).
+# Raw integer units are documented in docs/metrics.md. No assumed signedness
+# or undocumented scale is applied to optional registers.
+OPTIONAL = {
+    "diagnostics": (
+        (3086, 14, {
+            "derating_mode": (3086, 1),
+            "pv_insulation_kohm": (3087, 1),
+            "dc_injection_r_raw": (3088, 1),
+            "dc_injection_s_raw": (3089, 1),
+            "dc_injection_t_raw": (3090, 1),
+            "gfci_current_raw": (3091, 1),
+            "dc_bus_voltage_raw": (3092, 1),
+            "boost_temperature_raw": (3095, 1),
+            "communication_temperature_raw": (3097, 1),
+            "positive_bus_voltage_raw": (3098, 1),
+            "negative_bus_voltage_raw": (3099, 1),
+        }),
+        (3104, 5, {
+            "standby_flags": (3104, 1),
+            "fault_main_code": (3105, 1),
+            "warning_main_code": (3106, 1),
+            "fault_subcode": (3107, 1),
+            "warning_subcode": (3108, 1),
+        }),
+        (3115, 1, {"start_delay_seconds": (3115, 1)}),
+    ),
+    "power_quality": (
+        (3021, 2, {"reactive_power_raw": (3021, 2)}),
+        (3100, 4, {
+            "power_factor_raw": (3100, 1),
+            "output_power_percent": (3101, 1),
+            "max_output_power_raw": (3102, 2),
+        }),
+    ),
+    "smart_meter": (
+        (3041, 6, {
+            "grid_import_power_raw": (3041, 2),
+            "grid_export_power_raw": (3043, 2),
+            "load_power_raw": (3045, 2),
+        }),
+        (3067, 12, {
+            "grid_import_energy_today_raw": (3067, 2),
+            "grid_import_energy_total_raw": (3069, 2),
+            "grid_export_energy_today_raw": (3071, 2),
+            "grid_export_energy_total_raw": (3073, 2),
+            "load_energy_today_raw": (3075, 2),
+            "load_energy_total_raw": (3077, 2),
+        }),
+    ),
+}
+
 
 @dataclass(frozen=True)
 class Config:
@@ -69,6 +121,11 @@ class Config:
     username: str
     password: str
     retention_policy: str
+    diagnostics: bool = True
+    power_quality: bool = True
+    smart_meter: bool = False
+    collector_metrics: bool = True
+    optional_timeout: float = 5
 
     @classmethod
     def load(cls, path):
@@ -85,12 +142,18 @@ class Config:
             i.get("database", "grottdb").strip(),
             i.get("username", ""), i.get("password", ""),
             i.get("retention_policy", "").strip(),
+            parser.getboolean("features", "diagnostics", fallback=True),
+            parser.getboolean("features", "power_quality", fallback=True),
+            parser.getboolean("features", "smart_meter", fallback=False),
+            parser.getboolean("features", "collector_metrics", fallback=True),
+            m.getfloat("optional_timeout", 5),
         )
         if not cfg.host or not 1 <= cfg.port <= 65535 or not 1 <= cfg.unit <= 247:
             raise ValueError("Invalid Modbus host, port or unit ID")
         for value, minimum, name in (
             (cfg.timeout, 1, "timeout"), (cfg.interval, 10, "interval"),
             (cfg.request_delay, 0, "request_delay"),
+            (cfg.optional_timeout, 1, "optional_timeout"),
         ):
             if not math.isfinite(value) or value < minimum:
                 raise ValueError("Invalid " + name)
@@ -137,13 +200,18 @@ def read_input(cfg, address, count, transaction=1):
     return struct.unpack(">{}H".format(count), pdu[2:])
 
 
-def decode(registers):
+def decode_map(registers, mapping):
     fields = {}
-    for name, (address, count) in FIELDS.items():
+    for name, (address, count) in mapping.items():
         raw = registers[address]
         if count == 2:
             raw = (raw << 16) | registers[address + 1]
         fields[name] = raw
+    return fields
+
+
+def decode(registers):
+    fields = decode_map(registers, FIELDS)
     # Preserve the signed AC output field used by Grott.
     if fields["pvpowerout"] >= 0x80000000:
         fields["pvpowerout"] -= 0x100000000
@@ -160,6 +228,39 @@ def collect(cfg):
     fields = decode(registers)
     fields.update(pvserial=cfg.pvserial, datalogserial=cfg.datalogserial)
     return fields
+
+
+def collect_optional(cfg, core):
+    """Return successful optional fields and per-feature read status.
+
+    One failed optional block never invalidates another block or the core.
+    A valid response containing zero is not proof of sensor support.
+    """
+    groups, status = {}, {}
+    opt_cfg = replace(cfg, timeout=min(cfg.timeout, cfg.optional_timeout))
+    for group, blocks in OPTIONAL.items():
+        if not getattr(cfg, group):
+            continue
+        fields = {}
+        failures = 0
+        for address, count, mapping in blocks:
+            time.sleep(cfg.request_delay)
+            try:
+                values = read_input(opt_cfg, address, count)
+                registers = {address + n: v for n, v in enumerate(values)}
+                fields.update(decode_map(registers, mapping))
+            except (OSError, ModbusError) as exc:
+                failures += 1
+                LOG.warning("%s registers %s-%s unavailable: %s",
+                            group, address, address + count - 1, exc)
+        status[group + "_up"] = int(failures == 0)
+        status[group + "_failed_blocks"] = failures
+        if group == "diagnostics":
+            fields["inverter_state"] = core["pvstatus"] & 0xff
+            fields["inverter_mode"] = core["pvstatus"] >> 8
+        if fields:
+            groups[group] = fields
+    return groups, status
 
 
 def escape_key(value, field=False):
@@ -183,7 +284,7 @@ def line_protocol(measurement, fields, timestamp_ns):
     return "{} {} {}".format(escape_key(measurement), ",".join(items), timestamp_ns)
 
 
-def write_influx(cfg, fields, timestamp_ns):
+def write_influx(cfg, fields, timestamp_ns, measurement=None):
     params = {"db": cfg.database, "precision": "ns"}
     if cfg.retention_policy:
         params["rp"] = cfg.retention_policy
@@ -192,20 +293,81 @@ def write_influx(cfg, fields, timestamp_ns):
     if cfg.username or cfg.password:
         secret = "{}:{}".format(cfg.username, cfg.password).encode("utf-8")
         headers["Authorization"] = "Basic " + base64.b64encode(secret).decode("ascii")
-    payload = line_protocol(cfg.pvserial, fields, timestamp_ns).encode("utf-8")
+    payload = line_protocol(measurement or cfg.pvserial, fields, timestamp_ns).encode("utf-8")
     request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
     with urllib.request.urlopen(request, timeout=cfg.timeout) as response:
         if response.status != 204:
             raise RuntimeError("InfluxDB returned HTTP {}".format(response.status))
 
 
-def poll(cfg):
-    fields = collect(cfg)
-    write_influx(cfg, fields, time.time_ns())
-    LOG.info("OK | DC %.1f W | AC %.1f W | Grid %.1f V | Today %.1f kWh | Total %.1f kWh",
-             fields["pvpowerin"] / 10, fields["pvpowerout"] / 10,
-             fields["pvgridvoltage"] / 10, fields["pvenergytoday"] / 10,
-             fields["pvenergytotal"] / 10)
+@dataclass
+class CollectorState:
+    modbus_errors_total: int = 0
+    optional_errors_total: int = 0
+    influx_errors_total: int = 0
+    last_success: int = 0
+
+
+def poll(cfg, state=None):
+    if state is None:
+        state = CollectorState()
+    started = time.monotonic()
+    timestamp = time.time_ns()
+    health = {"modbus_up": 0, "core_write_ok": 0}
+    core_error = None
+    try:
+        try:
+            fields = collect(cfg)
+        except (OSError, ModbusError) as exc:
+            state.modbus_errors_total += 1
+            core_error = exc
+        else:
+            health["modbus_up"] = 1
+            state.last_success = int(time.time())
+            timestamp = time.time_ns()
+            try:
+                write_influx(cfg, fields, timestamp)
+                health["core_write_ok"] = 1
+            except Exception as exc:
+                state.influx_errors_total += 1
+                core_error = exc
+
+            # Core point is committed before attempting optional registers.
+            groups, status = collect_optional(cfg, fields)
+            health.update(status)
+            state.optional_errors_total += sum(
+                value for key, value in status.items() if key.endswith("_failed_blocks")
+            )
+            for group, values in groups.items():
+                try:
+                    write_influx(cfg, values, time.time_ns(),
+                                 measurement=cfg.pvserial + "_" + group)
+                except Exception as exc:
+                    state.influx_errors_total += 1
+                    LOG.warning("%s database write failed: %s", group, exc)
+
+            if health["core_write_ok"]:
+                LOG.info("OK | DC %.1f W | AC %.1f W | Grid %.1f V | Today %.1f kWh | Total %.1f kWh",
+                         fields["pvpowerin"] / 10, fields["pvpowerout"] / 10,
+                         fields["pvgridvoltage"] / 10, fields["pvenergytoday"] / 10,
+                         fields["pvenergytotal"] / 10)
+    finally:
+        if cfg.collector_metrics:
+            health.update(
+                modbus_poll_duration_ms=int((time.monotonic() - started) * 1000),
+                modbus_errors_total=state.modbus_errors_total,
+                optional_errors_total=state.optional_errors_total,
+                influx_errors_total=state.influx_errors_total,
+                inverter_last_success=state.last_success,
+            )
+            try:
+                write_influx(cfg, health, time.time_ns(),
+                             measurement=cfg.pvserial + "_collector")
+            except Exception as exc:
+                state.influx_errors_total += 1
+                LOG.warning("Collector metrics write failed: %s", exc)
+    if core_error is not None:
+        raise core_error
 
 
 def main():
@@ -227,15 +389,18 @@ def main():
     try:
         if args.test:
             fields = collect(cfg)
-            print(json.dumps(fields, indent=2, sort_keys=True))
+            groups, status = collect_optional(cfg, fields)
+            print(json.dumps({"core": fields, **groups, "optional_status": status},
+                             indent=2, sort_keys=True))
             return 0
         if args.once:
             poll(cfg)
             return 0
+        state = CollectorState()
         while True:
             start = time.monotonic()
             try:
-                poll(cfg)
+                poll(cfg, state)
             except Exception as exc:
                 LOG.error("Collection or write failed: %s", exc)
             time.sleep(max(5, cfg.interval - (time.monotonic() - start)))

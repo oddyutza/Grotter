@@ -1,0 +1,87 @@
+# Metrics (0.2.0)
+
+All fields are integers. No tags are added to the legacy measurement. Optional measurements have the inverter serial as their name prefix, with the suffix listed below. No device serial or private network configuration is stored in this repository.
+
+The core measurement retains the 31 legacy fields, including raw scaling. Optional fields use the documented input register addresses (FC04, zero-based, high word first). **Optional registers are not yet hardware-validated.** A successful read, including zero, does not prove that the inverter implements a sensor. Do not treat these values as safety alarms without validating them against device behavior.
+
+## Diagnostics: `_diagnostics`
+
+| Field | Register | Interpretation |
+| --- | --- | --- |
+| inverter_state | 3000 low byte | 0 standby, 1 normal, 3 fault, 4 flash |
+| inverter_mode | 3000 high byte | Detailed operating mode, raw |
+| derating_mode | 3086 | Code, see below |
+| pv_insulation_kohm | 3087 | kΩ |
+| dc_injection_r_raw / s / t | 3088–3090 | Raw; reported as tenths of mA in protocol transcription |
+| gfci_current_raw | 3091 | Raw; reported as mA |
+| dc_bus_voltage_raw | 3092 | Divide by 10 for V |
+| boost_temperature_raw | 3095 | Tenths of °C; signed encoding unconfirmed |
+| communication_temperature_raw | 3097 | Tenths of °C; signed encoding unconfirmed |
+| positive_bus_voltage_raw | 3098 | Divide by 10 for V |
+| negative_bus_voltage_raw | 3099 | Divide by 10 for V |
+| standby_flags | 3104 | Bitmask: bit 0 off command, bit 1 low PV, bit 2 AC voltage/frequency outside range |
+| fault_main_code | 3105 | Raw fault code |
+| warning_main_code | 3106 | Raw warning code |
+| fault_subcode | 3107 | Raw bitfield |
+| warning_subcode | 3108 | Raw bitfield |
+| start_delay_seconds | 3115 | Seconds |
+
+DC injection field names are `dc_injection_r_raw`, `dc_injection_s_raw`, and `dc_injection_t_raw`.
+
+Derating codes from protocol V1.24: 0 none; 1 high PV; 2 constant power; 3 high grid voltage; 4 high frequency; 5 DC source mode; 6 inverter temperature; 7 active power command; 8 load speed process; 9 reverse power over time; 10 internal temperature; 11 external temperature; 12 line impedance; 13 parallel anti-backflow; 14 local anti-backflow; 15 battery converter load priority; 16 CT error. Unknown codes remain raw. Confirm model-specific meanings before alerting.
+
+## Power quality: `_power_quality`
+
+| Field | Register | Interpretation |
+| --- | --- | --- |
+| reactive_power_raw | 3021–3022 | Raw 32-bit word pair; tenths of var reported, signedness unconfirmed |
+| power_factor_raw | 3100 | Raw 0–20000, conversion not assumed |
+| output_power_percent | 3101 | Reported percentage |
+| max_output_power_raw | 3102–3103 | Divide by 10 for W |
+
+## Smart meter: `_smart_meter`
+
+Off by default. Enable only with a verified compatible meter or CT. Confirm import/export direction against the physical meter.
+
+| Field | Register | Scale |
+| --- | --- | --- |
+| grid_import_power_raw | 3041–3042 | /10 W |
+| grid_export_power_raw | 3043–3044 | /10 W |
+| load_power_raw | 3045–3046 | /10 W |
+| grid_import_energy_today_raw | 3067–3068 | /10 kWh |
+| grid_import_energy_total_raw | 3069–3070 | /10 kWh |
+| grid_export_energy_today_raw | 3071–3072 | /10 kWh |
+| grid_export_energy_total_raw | 3073–3074 | /10 kWh |
+| load_energy_today_raw | 3075–3076 | /10 kWh |
+| load_energy_total_raw | 3077–3078 | /10 kWh |
+
+## Collector health: `_collector`
+
+| Field | Meaning |
+| --- | --- |
+| modbus_up | 1 if all core register blocks succeeded, else 0 |
+| core_write_ok | 1 if core InfluxDB write succeeded, else 0 |
+| modbus_poll_duration_ms | Elapsed cycle time before health write; includes DB writes, optional reads and inter-request delays |
+| modbus_errors_total | Cumulative failed core read cycles since process start |
+| optional_errors_total | Cumulative failed optional read blocks since process start |
+| influx_errors_total | Cumulative failed database writes since process start, including prior health writes |
+| inverter_last_success | Unix seconds of last successful core read; 0 before first success |
+| diagnostics_up / power_quality_up / smart_meter_up | 1 if all blocks in the enabled group succeeded, 0 otherwise |
+| diagnostics_failed_blocks / power_quality_failed_blocks / smart_meter_failed_blocks | Failed blocks in this cycle |
+
+Group status is absent if disabled or if no core sample was available. Successful optional fields are written independently of failures in other blocks. Health is attempted even when the inverter is offline; database failure may prevent the health point itself from arriving. Counters reset on process restart. For monitoring use a no-data alert as well as an explicit modbus_up alert; nighttime inverter sleep may be expected.
+
+## Grafana suggestions
+
+- Correlate derating mode with core grid voltage, temperature, output power and maximum output power.
+- Track fault/warning codes as state timelines and inspect changes rather than treating raw codes as continuous values.
+- Derive DC-to-AC efficiency from core values only when DC power is sufficiently high; use AC/DC × 100 and treat transient values as estimates.
+- Plot core power loss as (DC raw − AC raw)/10 W; do not assume negative transient values are physical losses.
+- Derive percentage of rated power with a known device-specific rated wattage.
+- Use last-success and missing-data alerts for collector availability.
+
+## Sources
+
+- [Growatt 3000-range register map](https://mbmap.nobrega.me/devices/growatt/min-mic-mod/)
+- [Growatt V1.24 protocol transcription](https://voltrus.id/registers/growatt/inverter-modbus-rtu-protocol-ii/)
+- [Grott project](https://github.com/johanmeijer/grott) for legacy field compatibility.

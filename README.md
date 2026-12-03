@@ -10,7 +10,7 @@ Grotter is an independent collector, not a fork or proxy of Grott. It does not d
 
 ## Status
 
-**0.1.0 — initial implementation.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. Basic FC04 reads of live power, voltage, frequency and energy have been confirmed on one installation. The complete register profile and database migration still require live validation. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
+**0.2.0 — core telemetry and optional diagnostics, power quality, smart meter and collector health.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. All four core blocks and continuity of energy and operating-time counters have been confirmed on one installation. Optional registers and end-to-end database migration still require live validation. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
 
 ## Requirements
 
@@ -30,14 +30,28 @@ chmod 600 grotter.ini
 python3 grotter.py -c grotter.ini --test
 ```
 
-The test prints all raw fields as JSON and does not write to InfluxDB. Compare the energy totals, temperatures and operating time with existing readings before proceeding. No Modbus write function is implemented.
+The test prints core fields, enabled optional groups and optional read status as JSON and does not write to InfluxDB. Compare the energy totals, temperatures and operating time with existing readings before proceeding. No Modbus write function is implemented.
 
 ```sh
 python3 grotter.py -c grotter.ini --once
 python3 grotter.py -c grotter.ini
 ```
 
-The first command writes a single sample and exits; the second runs continuously. Stop it with Ctrl+C. Use `--version` to print the version. Default polling is 60 seconds with a one-second gap between requests. A failed block aborts the whole sample; failures are logged and retried on the next cycle, not replaced with zeros. The collector does not buffer or backfill missed samples.
+The first command writes one collection cycle and exits; the second runs continuously. Stop it with Ctrl+C. Use `--version` to print the version. Default polling is 60 seconds with a one-second gap between requests. A failed core block aborts the core sample. Optional blocks are isolated, with successful fields written separately; failed fields are omitted and retried next cycle. Collector health can still be written when Modbus is unavailable, provided InfluxDB is reachable. The collector does not buffer or backfill missed samples.
+
+## Optional telemetry
+
+```ini
+[features]
+diagnostics = true
+power_quality = true
+smart_meter = false
+collector_metrics = true
+```
+
+All optional data uses separate measurements named `<pvserial>_diagnostics`, `<pvserial>_power_quality`, `<pvserial>_smart_meter` and `<pvserial>_collector`. The legacy measurement is unchanged. Existing configs without this section receive these defaults. Optional reads have a five-second timeout by default (bounded by the core timeout) and use the same inter-request delay. Disable groups not supported by your hardware.
+
+See [metrics and units](docs/metrics.md) for the full map, diagnostic enums, interpretation limits and Grafana guidance.
 
 ## Migrating from Grott
 
@@ -81,7 +95,7 @@ Upgrade by pulling the repository, running the tests, installing the updated Pyt
 
 ## Register profile
 
-The collector reads input registers only (FC04), in four small blocks: 3000–3010, 3023–3037, 3047–3062, 3093–3094. The mapping is in `grotter.py`. Multiword counters are high-word first. Raw integer scaling is retained: W, V, A, VA, kWh and temperatures generally use tenths; frequency uses hundredths of Hz; operating time counts half-seconds. The raw inverter status word is retained. The signed AC output convention is preserved for compatibility; temperature encoding, extended blocks and operating-time equivalence need device validation.
+The collector reads input registers only (FC04). Core telemetry uses four small blocks: 3000–3010, 3023–3037, 3047–3062, 3093–3094. The mapping is in `grotter.py`. Multiword counters are high-word first. Raw integer scaling is retained: W, V, A, VA, kWh and temperatures generally use tenths; frequency uses hundredths of Hz; operating time counts half-seconds. The raw inverter status word is retained. The signed AC output convention is preserved for compatibility; temperature encoding, extended blocks and operating-time equivalence need device validation.
 
 References: [Growatt 3000-range register map](https://mbmap.nobrega.me/devices/growatt/min-mic-mod/) (based on Growatt Modbus RTU protocol V1.24); [Grott register documentation](https://github.com/johanmeijer/grott/blob/master/documentatie/registers.md).
 

@@ -1,4 +1,5 @@
 import configparser
+from dataclasses import replace
 import socket
 import struct
 import tempfile
@@ -53,8 +54,58 @@ class TestCollector(unittest.TestCase):
         with patch("grotter.read_input", side_effect=grotter.ModbusError("timeout")), \
                 patch("grotter.write_influx") as writer:
             with self.assertRaises(grotter.ModbusError):
-                grotter.poll(config())
+                grotter.poll(replace(config(), collector_metrics=False))
             writer.assert_not_called()
+
+    def test_optional_block_failure_isolated(self):
+        def read(cfg, address, count, transaction=1):
+            if address == 3086:
+                raise grotter.ModbusError("unsupported")
+            return (0,) * count
+        cfg = replace(config(), power_quality=False)
+        with patch("grotter.read_input", side_effect=read):
+            groups, status = grotter.collect_optional(cfg, {"pvstatus": 0x501})
+        self.assertNotIn("derating_mode", groups["diagnostics"])
+        self.assertEqual(groups["diagnostics"]["fault_main_code"], 0)
+        self.assertEqual(groups["diagnostics"]["inverter_mode"], 5)
+        self.assertEqual(status["diagnostics_up"], 0)
+        self.assertEqual(status["diagnostics_failed_blocks"], 1)
+        self.assertNotIn("smart_meter", groups)
+
+    def test_optional_map_high_word_first(self):
+        for blocks in grotter.OPTIONAL.values():
+            for address, count, mapping in blocks:
+                registers = {a: 1 for a in range(address, address + count)}
+                decoded = grotter.decode_map(registers, mapping)
+                for key, (_, words) in mapping.items():
+                    self.assertEqual(decoded[key], 65537 if words == 2 else 1)
+
+    def test_core_written_when_optional_fails(self):
+        def read(cfg, address, count, transaction=1):
+            if address == 3086:
+                raise grotter.ModbusError("unsupported")
+            return (0,) * count
+        state = grotter.CollectorState()
+        with patch("grotter.read_input", side_effect=read), \
+                patch("grotter.write_influx") as writer:
+            grotter.poll(config(), state)
+        self.assertEqual(len(writer.call_args_list[0].args[1]), 31)
+        health = writer.call_args_list[-1].args[1]
+        self.assertEqual(health["modbus_up"], 1)
+        self.assertEqual(health["core_write_ok"], 1)
+        self.assertEqual(health["diagnostics_up"], 0)
+        self.assertEqual(state.optional_errors_total, 1)
+
+    def test_health_written_on_core_failure(self):
+        state = grotter.CollectorState()
+        with patch("grotter.read_input", side_effect=grotter.ModbusError("offline")), \
+                patch("grotter.write_influx") as writer:
+            with self.assertRaises(grotter.ModbusError):
+                grotter.poll(config(), state)
+        writer.assert_called_once()
+        self.assertEqual(writer.call_args.kwargs["measurement"], "TESTPV_collector")
+        self.assertEqual(writer.call_args.args[1]["modbus_up"], 0)
+        self.assertEqual(state.modbus_errors_total, 1)
 
     def mock_server(self, pdu, transaction=1):
         listener = socket.socket()
