@@ -1,0 +1,99 @@
+import configparser
+import socket
+import struct
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import grotter
+
+
+def config(port=502):
+    return grotter.Config("127.0.0.1", port, 1, 2, 60, 0,
+                          "TESTPV", "TESTLOGGER", "http://127.0.0.1:8086",
+                          "grottdb", "", "", "")
+
+
+class TestCollector(unittest.TestCase):
+    def test_map_and_raw_values(self):
+        regs = {a + n: 0 for a, count in grotter.BLOCKS for n in range(count)}
+        regs.update({3000: 1, 3002: 5543, 3024: 5260, 3025: 4999,
+                     3050: 7, 3051: 1, 3052: 14161, 3093: 123})
+        fields = grotter.decode(regs)
+        self.assertEqual(len(fields), 29)
+        self.assertEqual(fields["pvpowerin"], 5543)
+        self.assertEqual(fields["pvpowerout"], 5260)
+        self.assertEqual(fields["pvenergytotal"], 79697)
+        self.assertEqual(fields["pvtemperature"], 123)
+        regs[3023] = regs[3024] = 65535
+        self.assertEqual(grotter.decode(regs)["pvpowerout"], -1)
+
+    def test_line_protocol(self):
+        self.assertEqual(grotter.line_protocol("TESTPV", {"pvpowerin": 5543,
+                         "pvserial": "TESTPV"}, 123),
+                         'TESTPV pvpowerin=5543i,pvserial="TESTPV" 123')
+
+    def test_config(self):
+        cfg = grotter.Config.load("grotter.example.ini")
+        self.assertEqual(cfg.port, 502)
+        self.assertEqual(cfg.database, "grottdb")
+        p = configparser.ConfigParser()
+        p.read("grotter.example.ini")
+        p["modbus"]["interval"] = "nan"
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "config.ini"
+            with path.open("w") as f:
+                p.write(f)
+            with self.assertRaises(ValueError):
+                grotter.Config.load(path)
+
+    def test_collection_failure_does_not_write(self):
+        with patch("grotter.read_input", side_effect=grotter.ModbusError("timeout")), \
+                patch("grotter.write_influx") as writer:
+            with self.assertRaises(grotter.ModbusError):
+                grotter.poll(config())
+            writer.assert_not_called()
+
+    def mock_server(self, pdu, transaction=1):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        listener.settimeout(3)
+        port = listener.getsockname()[1]
+        requests = []
+
+        def serve():
+            with listener:
+                conn, _ = listener.accept()
+                with conn:
+                    conn.settimeout(2)
+                    requests.append(grotter.recv_exact(conn, 12))
+                    response = struct.pack(">HHHB", transaction, 0, len(pdu)+1, 1) + pdu
+                    conn.sendall(response[:3])
+                    conn.sendall(response[3:])
+
+        worker = threading.Thread(target=serve, daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 4)
+        return config(port), requests
+
+    def test_modbus_read(self):
+        cfg, requests = self.mock_server(bytes.fromhex("0404000115a7"))
+        self.assertEqual(grotter.read_input(cfg, 3000, 2), (1, 5543))
+        self.assertEqual(requests[0], struct.pack(">HHHBBHH", 1, 0, 6, 1, 4, 3000, 2))
+
+    def test_modbus_exception(self):
+        cfg, _ = self.mock_server(bytes.fromhex("8402"))
+        with self.assertRaisesRegex(grotter.ModbusError, "exception 2"):
+            grotter.read_input(cfg, 3000, 2)
+
+    def test_wrong_transaction(self):
+        cfg, _ = self.mock_server(bytes.fromhex("04020001"), transaction=2)
+        with self.assertRaisesRegex(grotter.ModbusError, "MBAP"):
+            grotter.read_input(cfg, 3000, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

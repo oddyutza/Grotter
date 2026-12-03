@@ -1,0 +1,20 @@
+[Unit]
+Description=Grotter - Growatt Modbus TCP telemetry collector
+Wants=network-online.target
+After=network-online.target influxdb.service
+
+[Service]
+Type=simple
+User=grotter
+Group=grotter
+ExecStart=/usr/bin/python3 -u /opt/grotter/grotter.py --config /etc/grotter/grotter.ini
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

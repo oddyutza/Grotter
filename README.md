@@ -1,0 +1,101 @@
+# Grotter
+
+Local, read-only Growatt monitoring over Modbus TCP, with an InfluxDB 1.x output compatible with the legacy Grott measurement schema.
+
+```text
+Growatt inverter -> ShineWiFi / Modbus TCP :502 -> Grotter -> InfluxDB -> Grafana
+```
+
+Grotter is an independent collector, not a fork or proxy of Grott. It does not decode or intercept Growatt cloud packets. No cloud account, MQTT broker, third-party Python packages or Grott process is required for local collection.
+
+## Status
+
+**0.1.0 — initial implementation.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. Basic FC04 reads of live power, voltage, frequency and energy have been confirmed on one installation. The complete register profile and database migration still require live validation. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
+
+## Requirements
+
+- Python 3.8+ (standard library only).
+- A reachable Modbus TCP gateway; port 502 and unit ID 1 are defaults.
+- InfluxDB 1.x with an existing database; Grafana is optional.
+- A trusted local network. Do not expose Modbus TCP or an unauthenticated InfluxDB endpoint to the internet.
+
+## Quick start
+
+```sh
+git clone https://github.com/oddyutza/Grotter.git
+cd Grotter
+cp grotter.example.ini grotter.ini
+chmod 600 grotter.ini
+# Edit the gateway IP, both serials, database and optional authentication.
+python3 grotter.py -c grotter.ini --test
+```
+
+The test prints all raw fields as JSON and does not write to InfluxDB. Compare the energy totals, temperatures and operating time with existing readings before proceeding. No Modbus write function is implemented.
+
+```sh
+python3 grotter.py -c grotter.ini --once
+python3 grotter.py -c grotter.ini
+```
+
+The first command writes a single sample and exits; the second runs continuously. Stop it with Ctrl+C. Use `--version` to print the version. Default polling is 60 seconds with a one-second gap between requests. A failed block aborts the whole sample; failures are logged and retried on the next cycle, not replaced with zeros. The collector does not buffer or backfill missed samples.
+
+## Migrating from Grott
+
+Before writing to an existing database, take a backup and inspect the old schema:
+
+```sh
+influx -database grottdb -execute 'SHOW MEASUREMENTS'
+influx -database grottdb -execute 'SHOW FIELD KEYS FROM "INVERTER_SERIAL"'
+influx -database grottdb -execute 'SHOW TAG KEYS FROM "INVERTER_SERIAL"'
+influx -database grottdb -precision rfc3339 -execute 'SELECT * FROM "INVERTER_SERIAL" ORDER BY time DESC LIMIT 1'
+```
+
+Set the measurement serial and logger serial to the exact values used previously. The profile writes 29 raw integer fields plus the two string serial fields, with no tags and a nanosecond UTC collection timestamp. Set the retention policy if your previous measurement used a non-default policy. Existing Grafana queries should continue working when the schema matches; this is not guaranteed for every Grott layout or installation.
+
+Stop the old collector before enabling Grotter to avoid duplicate samples. Grotter does not listen on the old proxy port or forward cloud traffic. If ShineWiFi was configured to send to a Grott proxy, restore its direct cloud destination (or accept loss of cloud reporting) before disabling that proxy. Local collection itself does not require the cloud.
+
+```sh
+sudo systemctl disable --now grott
+```
+
+This does not delete Grott or historical InfluxDB data. Re-enable the old service if rollback is required, after stopping Grotter.
+
+## Linux / systemd
+
+From the repository directory, after a successful read-only test:
+
+```sh
+getent passwd grotter >/dev/null || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin grotter
+sudo install -d -m 0755 /opt/grotter
+sudo install -m 0644 grotter.py /opt/grotter/grotter.py
+sudo install -d -o root -g grotter -m 0750 /etc/grotter
+sudo install -o root -g grotter -m 0640 grotter.ini /etc/grotter/grotter.ini
+sudo install -m 0644 systemd/grotter.service /etc/systemd/system/grotter.service
+sudo -u grotter python3 /opt/grotter/grotter.py --test
+sudo systemctl daemon-reload
+sudo systemctl enable --now grotter
+journalctl -u grotter -f
+```
+
+Upgrade by pulling the repository, running the tests, installing the updated Python file and service unit, then running `sudo systemctl daemon-reload && sudo systemctl restart grotter`. Keep your local configuration outside version control.
+
+## Register profile
+
+The collector reads input registers only (FC04), in four small blocks: 3000–3010, 3023–3037, 3047–3062, 3093–3094. The mapping is in `grotter.py`. Multiword counters are high-word first. Raw integer scaling is retained: W, V, A, VA, kWh and temperatures generally use tenths; frequency uses hundredths of Hz; operating time counts half-seconds. The raw inverter status word is retained. The signed AC output convention is preserved for compatibility; temperature encoding, extended blocks and operating-time equivalence need device validation.
+
+References: [Growatt 3000-range register map](https://mbmap.nobrega.me/devices/growatt/min-mic-mod/) (based on Growatt Modbus RTU protocol V1.24); [Grott register documentation](https://github.com/johanmeijer/grott/blob/master/documentatie/registers.md).
+
+## Development
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 -m py_compile grotter.py
+```
+
+Tests cover field mapping, integer encoding, config validation, Modbus framing, exception responses and prevention of partial database writes. CI runs on pushes and pull requests.
+
+Please report model, gateway firmware, Grotter version and sanitized error logs when opening issues. Do not publish real device serials, passwords or private configuration.
+
+## License
+
+See [LICENSE](LICENSE). Growatt, Grott and Grafana are independent projects; Grotter is not affiliated with their maintainers.
