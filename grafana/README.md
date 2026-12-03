@@ -1,6 +1,6 @@
-# Grotter Solar Monitor V4.3
+# Grotter Solar Monitor V4.4
 
-A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the validated local V4.3 design. Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
+A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the local V4.4 design (a layout-only simplification of the validated V4.3). Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
 
 ## Import
 
@@ -35,16 +35,16 @@ The dashboard uses only Grafana built-in visualizations and one InfluxDB datasou
 
 ## Energy Balance & Economics
 
-These 12 panels use the dashboard time selector, unlike the live Today cards. The energy quantities are calculated from the difference between the first and last available cumulative samples inside the selected range. Raw counters are in 0.1 kWh units. The PV balance card uses the core AC production counter; the other balance and financial cards use native FC04 smart-meter counters (no legacy offsets required).
+These 10 panels use the dashboard time selector, unlike the live Today cards. The energy quantities are calculated from the difference between the first and last available cumulative samples inside the selected range. Raw counters are in 0.1 kWh units. The PV balance card uses the core AC production counter; the other balance and financial cards use native FC04 smart-meter counters (no legacy offsets required).
 
 - Grid cost = imported energy × import tariff.
 - Solar savings = (household consumption − imported energy) × import tariff.
 - Without solar = household consumption × import tariff.
 - Export revenue = exported energy × export tariff.
-- Net energy cost = grid cost − export revenue.
-- Total solar benefit = solar savings + export revenue.
 - Energy independence = estimated solar self-use / household consumption × 100.
 - Solar self-consumption = estimated solar self-use / (estimated solar self-use + export) × 100.
+
+V4.4 uses six financial/efficiency cards rather than eight. Net energy cost and total solar benefit can be derived from the displayed figures (grid cost minus export revenue; solar savings plus export revenue), so they are not duplicated as separate cards.
 
 Solar self-use and counterfactual costs assume no battery or other behind-the-meter generation. These estimates are not a bill: fixed charges are excluded, and the configured flat tariffs apply uniformly across the selected range. There is no historical tariff schedule or currency conversion. Import/export tariff values are interpolated as numeric expressions; enter only trusted nonnegative decimal values.
 
@@ -52,4 +52,4 @@ At least two samples per required counter are needed. Negative deltas, obvious c
 
 ## Validation
 
-The local V4.3 has been imported successfully on one Grafana installation. The generic version ports the 12 selected-range panels and preserves the previous 45 panels. This generic dashboard has been checked for JSON structure, unique panel IDs, grid bounds, overlapping positions, valid layout references, variable substitutions and removal of private identifiers. Live generic import and query execution remain to be verified.
+The local V4.3 has been imported successfully on one Grafana installation. V4.4 removes two redundant cards and arranges the six remaining economics cards in a 3 × 2 grid, with all retained panel definitions unchanged. The local V4.4 layout and generic import still need live verification. This generic dashboard has been checked for JSON structure, unique panel IDs, grid bounds, overlapping positions, valid layout references, variable substitutions and removal of private identifiers. Live generic import and query execution remain to be verified.
