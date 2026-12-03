@@ -5,6 +5,7 @@ import argparse
 import base64
 import configparser
 import json
+import itertools
 import logging
 import math
 import socket
@@ -14,8 +15,9 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 LOG = logging.getLogger("grotter")
+TRANSACTIONS = itertools.count(1)
 
 # Growatt MIN TL-X / TL-XH, input registers (FC04).
 # Keep Grott's raw integer fields, including its legacy spelling.
@@ -126,6 +128,8 @@ class Config:
     smart_meter: bool = False
     collector_metrics: bool = True
     optional_timeout: float = 5
+    retries: int = 2
+    retry_delay: float = 2
 
     @classmethod
     def load(cls, path):
@@ -147,13 +151,18 @@ class Config:
             parser.getboolean("features", "smart_meter", fallback=False),
             parser.getboolean("features", "collector_metrics", fallback=True),
             m.getfloat("optional_timeout", 5),
+            m.getint("retries", 2),
+            m.getfloat("retry_delay", 2),
         )
         if not cfg.host or not 1 <= cfg.port <= 65535 or not 1 <= cfg.unit <= 247:
             raise ValueError("Invalid Modbus host, port or unit ID")
+        if not 0 <= cfg.retries <= 3:
+            raise ValueError("retries must be between 0 and 3")
         for value, minimum, name in (
             (cfg.timeout, 1, "timeout"), (cfg.interval, 10, "interval"),
             (cfg.request_delay, 0, "request_delay"),
             (cfg.optional_timeout, 1, "optional_timeout"),
+            (cfg.retry_delay, 0, "retry_delay"),
         ):
             if not math.isfinite(value) or value < minimum:
                 raise ValueError("Invalid " + name)
@@ -169,6 +178,12 @@ class Config:
 
 class ModbusError(Exception):
     pass
+
+
+class ModbusException(ModbusError):
+    def __init__(self, code, address):
+        self.code = code
+        super().__init__("FC04 exception {} at register {}".format(code, address))
 
 
 def recv_exact(sock, size):
@@ -191,13 +206,44 @@ def read_input(cfg, address, count, transaction=1):
         tid, protocol, length, unit = struct.unpack(">HHHB", recv_exact(sock, 7))
         if (tid != transaction or protocol != 0 or unit != cfg.unit
                 or not 3 <= length <= 253):
-            raise ModbusError("Invalid MBAP response header")
+            raise ModbusError(
+                "Invalid MBAP response header at register {}: tid={} expected={} "
+                "protocol={} length={} unit={} expected_unit={}".format(
+                    address, tid, transaction, protocol, length, unit, cfg.unit)
+            )
         pdu = recv_exact(sock, length - 1)
     if pdu[0] == 0x84 and len(pdu) == 2:
-        raise ModbusError("FC04 exception {} at register {}".format(pdu[1], address))
+        raise ModbusException(pdu[1], address)
     if len(pdu) != 2 + count * 2 or pdu[0] != 4 or pdu[1] != count * 2:
-        raise ModbusError("Invalid FC04 response at register {}".format(address))
+        raise ModbusError(
+            "Invalid FC04 response at register {}: tid={} expected_bytes={} "
+            "received_bytes={} pdu={}".format(
+                address, transaction, count * 2 + 2, len(pdu), pdu[:32].hex())
+        )
     return struct.unpack(">{}H".format(count), pdu[2:])
+
+
+def read_block(cfg, address, count):
+    """Retry transient failures on fresh connections with distinct transaction IDs."""
+    for attempt in range(cfg.retries + 1):
+        transaction = (next(TRANSACTIONS) - 1) % 65535 + 1
+        try:
+            values = read_input(cfg, address, count, transaction=transaction)
+        except (OSError, ModbusError) as exc:
+            # Illegal function/address/value: retries cannot fix unsupported requests.
+            if isinstance(exc, ModbusException) and exc.code in (1, 2, 3):
+                raise
+            if attempt == cfg.retries:
+                raise
+            LOG.warning("Modbus %s-%s attempt %s/%s failed: %s; retrying",
+                        address, address + count - 1, attempt + 1,
+                        cfg.retries + 1, exc)
+            time.sleep(max(cfg.request_delay, cfg.retry_delay))
+        else:
+            if attempt:
+                LOG.info("Modbus %s-%s recovered after %s retry(s)",
+                         address, address + count - 1, attempt)
+            return values
 
 
 def decode_map(registers, mapping):
@@ -223,7 +269,7 @@ def collect(cfg):
     for index, (address, count) in enumerate(BLOCKS):
         if index:
             time.sleep(cfg.request_delay)
-        values = read_input(cfg, address, count, transaction=index + 1)
+        values = read_block(cfg, address, count)
         registers.update((address + offset, value) for offset, value in enumerate(values))
     fields = decode(registers)
     fields.update(pvserial=cfg.pvserial, datalogserial=cfg.datalogserial)
@@ -246,7 +292,7 @@ def collect_optional(cfg, core):
         for address, count, mapping in blocks:
             time.sleep(cfg.request_delay)
             try:
-                values = read_input(opt_cfg, address, count)
+                values = read_block(opt_cfg, address, count)
                 registers = {address + n: v for n, v in enumerate(values)}
                 fields.update(decode_map(registers, mapping))
             except (OSError, ModbusError) as exc:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Retry transient Modbus framing, socket and timeout failures with bounded attempts and fresh transaction IDs across core and optional blocks.
+- Log response framing details and recovered reads; do not retry permanent illegal function/address/value exceptions.
+- Recommend two seconds of inter-request pacing in the sample configuration after intermittent invalid FC04 responses on a live gateway.
+- Preserve all existing measurement names, fields and types.
+- Live retry behavior still requires validation.
+
 ## 0.2.0
 
 - Preserve the validated 31-field legacy InfluxDB core schema.

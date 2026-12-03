@@ -10,7 +10,7 @@ Grotter is an independent collector, not a fork or proxy of Grott. It does not d
 
 ## Status
 
-**0.2.0 — core telemetry and optional diagnostics, power quality, smart meter and collector health.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. All four core blocks and continuity of energy and operating-time counters have been confirmed on one installation. All seven optional FC04 blocks also responded on that installation, including nonzero meter energy counters and a reported anti-backflow derating code. Device-specific semantics and end-to-end database migration still require validation. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
+**0.2.1 — core telemetry and optional diagnostics, power quality, smart meter and collector health.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. All four core blocks and continuity of energy and operating-time counters have been confirmed on one installation. All seven optional FC04 blocks also responded on that installation, including nonzero meter energy counters and a reported anti-backflow derating code. Device-specific semantics and end-to-end database migration still require validation. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
 
 ## Requirements
 
@@ -37,7 +37,7 @@ python3 grotter.py -c grotter.ini --once
 python3 grotter.py -c grotter.ini
 ```
 
-The first command writes one collection cycle and exits; the second runs continuously. Stop it with Ctrl+C. Use `--version` to print the version. Default polling is 60 seconds with a one-second gap between requests. A failed core block aborts the core sample. Optional blocks are isolated, with successful fields written separately; failed fields are omitted and retried next cycle. Collector health can still be written when Modbus is unavailable, provided InfluxDB is reachable. The collector does not buffer or backfill missed samples.
+The first command writes one collection cycle and exits; the second runs continuously. Stop it with Ctrl+C. Use `--version` to print the version. Default polling is 60 seconds. The example configuration uses a two-second gap between requests (older configs retain their configured delay). Transient read failures are retried on fresh TCP connections with distinct transaction IDs, up to two additional attempts by default. Illegal function/address/value exceptions are not retried. See `retries` and `retry_delay` in the example configuration. A cycle can exceed the polling interval during repeated timeouts; cycles never overlap. A failed core block aborts the core sample. Optional blocks are isolated, with successful fields written separately; failed fields are omitted and retried next cycle. Collector health can still be written when Modbus is unavailable, provided InfluxDB is reachable. The collector does not buffer or backfill missed samples.
 
 ## Optional telemetry
 

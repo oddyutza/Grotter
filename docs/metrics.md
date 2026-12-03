@@ -1,4 +1,4 @@
-# Metrics (0.2.0)
+# Metrics (0.2.1)
 
 All fields are integers. No tags are added to the legacy measurement. Optional measurements have the inverter serial as their name prefix, with the suffix listed below. No device serial or private network configuration is stored in this repository.
 
@@ -73,7 +73,7 @@ Off by default. Enable only with a verified compatible meter or CT. Confirm impo
 | diagnostics_up / power_quality_up / smart_meter_up | 1 if all blocks in the enabled group succeeded, 0 otherwise |
 | diagnostics_failed_blocks / power_quality_failed_blocks / smart_meter_failed_blocks | Failed blocks in this cycle |
 
-Group status is absent if disabled or if no core sample was available. Successful optional fields are written independently of failures in other blocks. Health is attempted even when the inverter is offline; database failure may prevent the health point itself from arriving. Counters reset on process restart. For monitoring use a no-data alert as well as an explicit modbus_up alert; nighttime inverter sleep may be expected.
+Group status is absent if disabled or if no core sample was available. Successful optional fields are written independently of failures in other blocks. Health is attempted even when the inverter is offline; database failure may prevent the health point itself from arriving. Counters reset on process restart. Read failure counters count exhausted block/cycle failures, not recovered retry attempts; recovered attempts are logged in journald. For monitoring use a no-data alert as well as an explicit modbus_up alert; nighttime inverter sleep may be expected.
 
 ## Grafana suggestions
 

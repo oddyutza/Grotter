@@ -14,7 +14,7 @@ import grotter
 def config(port=502):
     return grotter.Config("127.0.0.1", port, 1, 2, 60, 0,
                           "TESTPV", "TESTLOGGER", "http://127.0.0.1:8086",
-                          "grottdb", "", "", "")
+                          "grottdb", "", "", "", retries=0, retry_delay=0)
 
 
 class TestCollector(unittest.TestCase):
@@ -56,6 +56,37 @@ class TestCollector(unittest.TestCase):
             with self.assertRaises(grotter.ModbusError):
                 grotter.poll(replace(config(), collector_metrics=False))
             writer.assert_not_called()
+
+    def test_transient_retry_uses_new_transaction(self):
+        cfg = replace(config(), retries=2)
+        with patch("grotter.read_input", side_effect=[
+                grotter.ModbusError("invalid response"), socket.timeout("timeout"), (123,)
+        ]) as read, patch("grotter.time.sleep") as sleep:
+            self.assertEqual(grotter.read_block(cfg, 3000, 1), (123,))
+        self.assertEqual(read.call_count, 3)
+        tids = [call.kwargs["transaction"] for call in read.call_args_list]
+        self.assertEqual(len(set(tids)), 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_illegal_address_is_not_retried(self):
+        cfg = replace(config(), retries=2)
+        with patch("grotter.read_input", side_effect=grotter.ModbusException(2, 3000)) as read:
+            with self.assertRaises(grotter.ModbusException):
+                grotter.read_block(cfg, 3000, 1)
+        read.assert_called_once()
+
+    def test_retries_exhausted(self):
+        cfg = replace(config(), retries=2)
+        with patch("grotter.read_input", side_effect=grotter.ModbusError("invalid")) as read, \
+                patch("grotter.time.sleep"):
+            with self.assertRaises(grotter.ModbusError):
+                grotter.read_block(cfg, 3000, 1)
+        self.assertEqual(read.call_count, 3)
+
+    def test_invalid_pdu_reports_details(self):
+        cfg, _ = self.mock_server(bytes.fromhex("04020001"))
+        with self.assertRaisesRegex(grotter.ModbusError, "expected_bytes=6 received_bytes=4"):
+            grotter.read_input(cfg, 3000, 2)
 
     def test_optional_block_failure_isolated(self):
         def read(cfg, address, count, transaction=1):
