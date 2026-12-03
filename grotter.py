@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 LOG = logging.getLogger("grotter")
 TRANSACTIONS = itertools.count(1)
 
@@ -130,6 +130,7 @@ class Config:
     optional_timeout: float = 5
     retries: int = 2
     retry_delay: float = 2
+    legacy_meter: bool = False
 
     @classmethod
     def load(cls, path):
@@ -153,6 +154,7 @@ class Config:
             m.getfloat("optional_timeout", 5),
             m.getint("retries", 2),
             m.getfloat("retry_delay", 2),
+            parser.getboolean("features", "legacy_meter", fallback=False),
         )
         if not cfg.host or not 1 <= cfg.port <= 65535 or not 1 <= cfg.unit <= 247:
             raise ValueError("Invalid Modbus host, port or unit ID")
@@ -169,6 +171,15 @@ class Config:
         for value in (cfg.pvserial, cfg.datalogserial, cfg.database):
             if not value or any(c in value for c in "\r\n"):
                 raise ValueError("Serials and database must be nonempty single-line values")
+        if cfg.legacy_meter:
+            if not cfg.smart_meter:
+                raise ValueError("legacy_meter requires smart_meter = true")
+            reserved = {cfg.pvserial} | {
+                cfg.pvserial + "_" + suffix
+                for suffix in (*OPTIONAL, "collector")
+            }
+            if cfg.datalogserial in reserved:
+                raise ValueError("legacy_meter measurement collides with inverter telemetry")
         url = urllib.parse.urlsplit(cfg.influx_url)
         if (url.scheme not in ("http", "https") or not url.hostname
                 or url.username or url.password or url.query or url.fragment):
@@ -316,6 +327,26 @@ def collect_optional(cfg, core):
     return groups, status
 
 
+def legacy_meter_fields(core, meter):
+    """Project FC04 values into a *partial* Grott T060120 schema.
+
+    The three legacy power aliases all retain the same signed value.
+    Voltage and frequency originate at the inverter, not the physical meter.
+    Never substitute inverter current, PF, reactive power or energy totals.
+    """
+    fields = {
+        "pvserial": core["pvserial"],
+        "datalogserial": core["datalogserial"],
+        "voltage_l1": core["pvgridvoltage"],
+        # Core is in hundredths of Hz; legacy is in tenths of Hz.
+        "frequency": (core["pvfrequentie"] + 5) // 10,
+    }
+    if "grid_import_power_raw" in meter and "grid_export_power_raw" in meter:
+        net = meter["grid_import_power_raw"] - meter["grid_export_power_raw"]
+        fields.update(pos_act_power=net, rev_act_power=net, pos_rev_act_power=net)
+    return fields
+
+
 def escape_key(value, field=False):
     value = value.replace("\\", "\\\\").replace(",", "\\,").replace(" ", "\\ ")
     return value.replace("=", "\\=") if field else value
@@ -368,6 +399,9 @@ def poll(cfg, state=None):
     timestamp = time.time_ns()
     health = {"modbus_up": 0, "core_write_ok": 0}
     core_error = None
+    if cfg.legacy_meter:
+        health.update(legacy_meter_power_up=0, legacy_meter_write_ok=0,
+                      legacy_meter_up=0)
     try:
         try:
             fields = collect(cfg)
@@ -398,6 +432,18 @@ def poll(cfg, state=None):
                 except Exception as exc:
                     state.influx_errors_total += 1
                     LOG.warning("%s database write failed: %s", group, exc)
+
+            if cfg.legacy_meter:
+                legacy = legacy_meter_fields(fields, groups.get("smart_meter", {}))
+                health["legacy_meter_power_up"] = int("pos_rev_act_power" in legacy)
+                try:
+                    write_influx(cfg, legacy, time.time_ns(),
+                                 measurement=cfg.datalogserial)
+                    health["legacy_meter_write_ok"] = 1
+                    health["legacy_meter_up"] = health["legacy_meter_power_up"]
+                except Exception as exc:
+                    state.influx_errors_total += 1
+                    LOG.warning("Legacy meter database write failed: %s", exc)
 
             if health["core_write_ok"]:
                 LOG.info("OK | DC %.1f W | AC %.1f W | Grid %.1f V | Today %.1f kWh | Total %.1f kWh",
@@ -443,8 +489,12 @@ def main():
         if args.test:
             fields = collect(cfg)
             groups, status = collect_optional(cfg, fields)
-            print(json.dumps({"core": fields, **groups, "optional_status": status},
-                             indent=2, sort_keys=True))
+            result = {"core": fields, **groups, "optional_status": status}
+            if cfg.legacy_meter:
+                legacy = legacy_meter_fields(fields, groups.get("smart_meter", {}))
+                result["legacy_meter"] = legacy
+                status["legacy_meter_power_up"] = int("pos_rev_act_power" in legacy)
+            print(json.dumps(result, indent=2, sort_keys=True))
             return 0
         if args.once:
             poll(cfg)

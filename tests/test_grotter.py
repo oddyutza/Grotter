@@ -88,6 +88,107 @@ class TestCollector(unittest.TestCase):
         with self.assertRaisesRegex(grotter.ModbusError, "expected_bytes=6 received_bytes=4"):
             grotter.read_input(cfg, 3000, 2)
 
+    def test_legacy_meter_signed_power_and_scaling(self):
+        core = {"pvserial": "TESTPV", "datalogserial": "TESTLOGGER",
+                "pvgridvoltage": 2462, "pvfrequentie": 4997}
+        for imported, exported, expected in ((1938, 0, 1938), (0, 2527, -2527),
+                                               (0, 0, 0), (500, 300, 200)):
+            fields = grotter.legacy_meter_fields(core, {
+                "grid_import_power_raw": imported, "grid_export_power_raw": exported,
+                "grid_import_energy_total_raw": 59679, "grid_export_energy_total_raw": 181
+            })
+            self.assertEqual(fields, {
+                "pvserial": "TESTPV", "datalogserial": "TESTLOGGER",
+                "voltage_l1": 2462, "frequency": 500,
+                "pos_act_power": expected, "rev_act_power": expected,
+                "pos_rev_act_power": expected,
+            })
+            self.assertIn("rev_act_power={}i".format(expected),
+                          grotter.line_protocol("TESTLOGGER", fields, 123))
+
+    def test_legacy_meter_missing_power_is_not_zero(self):
+        core = {"pvserial": "TESTPV", "datalogserial": "TESTLOGGER",
+                "pvgridvoltage": 2400, "pvfrequentie": 5005}
+        for meter in ({}, {"grid_import_power_raw": 0},
+                      {"grid_export_power_raw": 0}):
+            fields = grotter.legacy_meter_fields(core, meter)
+            self.assertEqual(fields, {
+                "pvserial": "TESTPV", "datalogserial": "TESTLOGGER",
+                "voltage_l1": 2400, "frequency": 501
+            })
+
+    def test_legacy_meter_config_is_opt_in(self):
+        self.assertFalse(grotter.Config.load("grotter.example.ini").legacy_meter)
+        p = configparser.ConfigParser()
+        p.read("grotter.example.ini")
+        p["features"]["legacy_meter"] = "true"
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "config.ini"
+            def load():
+                with path.open("w") as f:
+                    p.write(f)
+                return grotter.Config.load(path)
+            with self.assertRaisesRegex(ValueError, "requires smart_meter"):
+                load()
+            p["features"]["smart_meter"] = "true"
+            self.assertTrue(load().legacy_meter)
+            p["device"]["datalogserial"] = p["device"]["pvserial"]
+            with self.assertRaisesRegex(ValueError, "collides"):
+                load()
+
+    def test_legacy_meter_poll_does_not_add_modbus_reads(self):
+        cfg = replace(config(), smart_meter=True, legacy_meter=True)
+        def read(cfg, address, count, transaction=1):
+            values = {3042: 1938, 3025: 5000, 3026: 2462}
+            return tuple(values.get(a, 0) for a in range(address, address + count))
+        with patch("grotter.read_input", side_effect=read) as reader, \
+                patch("grotter.write_influx") as writer:
+            grotter.poll(cfg)
+        self.assertEqual(reader.call_count, 11)
+        legacy = [c.args[1] for c in writer.call_args_list
+                  if c.kwargs.get("measurement") == "TESTLOGGER"]
+        self.assertEqual(len(legacy), 1)
+        self.assertEqual(legacy[0]["pos_act_power"], 1938)
+        health = writer.call_args_list[-1].args[1]
+        self.assertEqual(health["legacy_meter_up"], 1)
+        self.assertEqual(health["legacy_meter_write_ok"], 1)
+        self.assertEqual(health["legacy_meter_power_up"], 1)
+
+    def test_legacy_meter_poll_partial_power_failure(self):
+        cfg = replace(config(), smart_meter=True, legacy_meter=True)
+        def read(cfg, address, count, transaction=1):
+            if address == 3041:
+                raise grotter.ModbusError("unavailable")
+            return (0,) * count
+        with patch("grotter.read_input", side_effect=read), \
+                patch("grotter.write_influx") as writer:
+            grotter.poll(cfg)
+        legacy = [c.args[1] for c in writer.call_args_list
+                  if c.kwargs.get("measurement") == "TESTLOGGER"][0]
+        self.assertNotIn("pos_act_power", legacy)
+        self.assertIn("frequency", legacy)
+        health = writer.call_args_list[-1].args[1]
+        self.assertEqual(health["legacy_meter_up"], 0)
+        self.assertEqual(health["legacy_meter_power_up"], 0)
+        self.assertEqual(health["legacy_meter_write_ok"], 1)
+
+    def test_legacy_meter_write_failure_reported(self):
+        cfg = replace(config(), smart_meter=True, legacy_meter=True)
+        state = grotter.CollectorState()
+        def write(cfg, fields, timestamp_ns, measurement=None):
+            if measurement == "TESTLOGGER":
+                raise OSError("write failed")
+        with patch("grotter.read_input", side_effect=lambda cfg, address, count,
+                   transaction=1: (0,) * count), \
+                patch("grotter.write_influx", side_effect=write) as writer:
+            grotter.poll(cfg, state)
+        health = writer.call_args_list[-1].args[1]
+        self.assertEqual(health["core_write_ok"], 1)
+        self.assertEqual(health["legacy_meter_power_up"], 1)
+        self.assertEqual(health["legacy_meter_write_ok"], 0)
+        self.assertEqual(health["legacy_meter_up"], 0)
+        self.assertEqual(state.influx_errors_total, 1)
+
     def test_optional_block_failure_isolated(self):
         def read(cfg, address, count, transaction=1):
             if address == 3086:

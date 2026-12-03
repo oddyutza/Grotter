@@ -10,7 +10,7 @@ Grotter is an independent collector, not a fork or proxy of Grott. It does not d
 
 ## Status
 
-**0.2.1 — core telemetry and optional diagnostics, power quality, smart meter and collector health.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. All four core blocks and continuity of energy and operating-time counters have been confirmed on one installation. All seven optional FC04 blocks also responded on that installation, including nonzero meter energy counters and a reported anti-backflow derating code. Device-specific semantics and end-to-end database migration still require validation. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
+**0.3.0 — optional partial Grott smart-meter compatibility, plus core telemetry, diagnostics, power quality and collector health.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. All four core blocks and continuity of energy and operating-time counters have been confirmed on one installation. All seven optional FC04 blocks also responded on that installation, including nonzero meter energy counters and a reported anti-backflow derating code. Core and extended InfluxDB writes, transient read recovery and nonzero grid import have been confirmed on that installation. Legacy meter output is new in 0.3.0 and requires live validation; nonzero export and nighttime availability remain unverified. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
 
 ## Requirements
 
@@ -46,12 +46,29 @@ The first command writes one collection cycle and exits; the second runs continu
 diagnostics = true
 power_quality = true
 smart_meter = false
+legacy_meter = false
 collector_metrics = true
 ```
 
-All optional data uses separate measurements named `<pvserial>_diagnostics`, `<pvserial>_power_quality`, `<pvserial>_smart_meter` and `<pvserial>_collector`. The legacy measurement is unchanged. Existing configs without this section receive these defaults. Optional reads have a five-second timeout by default (bounded by the core timeout) and use the same inter-request delay. Disable groups not supported by your hardware.
+Extended telemetry uses separate measurements named `<pvserial>_diagnostics`, `<pvserial>_power_quality`, `<pvserial>_smart_meter` and `<pvserial>_collector`. The legacy measurement is unchanged. Existing configs without this section receive these defaults. Optional reads have a five-second timeout by default (bounded by the core timeout) and use the same inter-request delay. Disable groups not supported by your hardware.
 
 See [metrics and units](docs/metrics.md) for the full map, diagnostic enums, interpretation limits and Grafana guidance.
+
+## Partial legacy smart-meter compatibility
+
+For existing Grott T060120 dashboards, opt in explicitly:
+
+```ini
+[features]
+smart_meter = true
+legacy_meter = true
+```
+
+This additionally writes a point to the existing `<datalogserial>` measurement, using already collected FC04 data. No additional Modbus requests, FC32, firmware changes or extra hardware are needed. Both serials must match the historical measurements and the logger measurement must not collide with inverter measurements.
+
+The supported legacy fields are `pos_act_power`, `rev_act_power`, `pos_rev_act_power`, `voltage_l1`, `frequency`, `pvserial` and `datalogserial`. All three power aliases retain the same signed net power (import minus export), in tenths of W. Voltage and frequency are inverter-side grid readings, not measurements directly from the meter. Frequency is converted from hundredths to tenths of Hz with integer rounding. If either import or export is missing, all three aliases are omitted, not filled with zero; voltage/frequency can still be written. Collector health exposes legacy power availability and write success.
+
+This is **partial compatibility**, not a full T060120 decoder. Meter PF, phase currents, apparent/reactive power and cumulative meter energy are deliberately not populated: inverter-side values are not equivalent, and cumulative energy counters can have a different baseline. Existing historical fields remain untouched. Nighttime telemetry depends on the inverter/gateway continuing to respond to core FC04 reads. See [field provenance](docs/metrics.md#legacy-meter-datalogserial) before enabling.
 
 ## Migrating from Grott
 
@@ -61,10 +78,12 @@ Before writing to an existing database, take a backup and inspect the old schema
 influx -database grottdb -execute 'SHOW MEASUREMENTS'
 influx -database grottdb -execute 'SHOW FIELD KEYS FROM "INVERTER_SERIAL"'
 influx -database grottdb -execute 'SHOW TAG KEYS FROM "INVERTER_SERIAL"'
+influx -database grottdb -execute 'SHOW FIELD KEYS FROM "DATALOGGER_SERIAL"'
+influx -database grottdb -execute 'SHOW TAG KEYS FROM "DATALOGGER_SERIAL"'
 influx -database grottdb -precision rfc3339 -execute 'SELECT * FROM "INVERTER_SERIAL" ORDER BY time DESC LIMIT 1'
 ```
 
-Set the measurement serial and logger serial to the exact values used previously. The profile writes 29 raw integer fields plus the two string serial fields, with no tags and a nanosecond UTC collection timestamp. Set the retention policy if your previous measurement used a non-default policy. Existing Grafana queries should continue working when the schema matches; this is not guaranteed for every Grott layout or installation.
+Set the measurement serial and logger serial to the exact values used previously. The profile writes 29 raw integer fields plus the two string serial fields, with no tags and a nanosecond UTC collection timestamp. Set the retention policy if your previous measurement used a non-default policy. Existing inverter Grafana queries should continue working when the schema matches. Legacy meter queries require the separate opt-in mode above; unsupported fields are not updated. This is not guaranteed for every Grott layout or installation.
 
 Stop the old collector before enabling Grotter to avoid duplicate samples. Grotter does not listen on the old proxy port or forward cloud traffic. If ShineWiFi was configured to send to a Grott proxy, restore its direct cloud destination (or accept loss of cloud reporting) before disabling that proxy. Local collection itself does not require the cloud.
 

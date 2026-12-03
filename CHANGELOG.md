@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Add opt-in partial Grott T060120 compatibility using existing FC04 grid import/export and inverter voltage/frequency readings.
+- Preserve signed legacy power aliases, integer types, frequency scale and logger-serial measurement name.
+- No additional Modbus requests; do not substitute physical meter PF, phase currents, reactive/apparent power or cumulative energy totals.
+- Omit missing power aliases rather than synthesize zeros; expose legacy availability and write success.
+- Validate configuration dependencies and measurement-name collisions; add tests for import/export/zero, scaling, partial failure and database errors.
+- Live import and retry recovery confirmed in prior version; legacy output, nonzero export and nighttime behavior still require deployment validation.
+
 ## 0.2.1
 
 - Retry transient Modbus framing, socket and timeout failures with bounded attempts and fresh transaction IDs across core and optional blocks.

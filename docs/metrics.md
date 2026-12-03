@@ -1,6 +1,6 @@
-# Metrics (0.2.1)
+# Metrics (0.3.0)
 
-All fields are integers. No tags are added to the legacy measurement. Optional measurements have the inverter serial as their name prefix, with the suffix listed below. No device serial or private network configuration is stored in this repository.
+Numeric fields are integers; serial fields are strings. No tags are added to either legacy measurement. Optional measurements have the inverter serial as their name prefix, with the suffix listed below. No device serial or private network configuration is stored in this repository.
 
 The core measurement retains the 31 legacy fields, including raw scaling. Optional fields use the documented input register addresses (FC04, zero-based, high word first). All seven optional blocks responded on a MIN-family installation; field semantics are not universally hardware-validated. A successful read, including zero, does not prove that the inverter implements a sensor. Do not treat these values as safety alarms without validating them against device behavior.
 
@@ -59,6 +59,25 @@ Off by default. Enable only with a verified compatible meter or CT. Confirm impo
 | load_energy_today_raw | 3075–3076 | /10 kWh |
 | load_energy_total_raw | 3077–3078 | /10 kWh |
 
+## Legacy meter: datalogserial
+
+Opt-in with `smart_meter = true` and `legacy_meter = true`. The output is a partial Grott T060120-compatible point in the logger serial measurement, with no tags and the configured retention policy. No extra Modbus requests.
+
+| Legacy field | Source | Stored unit |
+| --- | --- | --- |
+| pos_act_power | 3041–3042 minus 3043–3044 | signed 0.1 W |
+| rev_act_power | Same signed net power | signed 0.1 W |
+| pos_rev_act_power | Same signed net power | signed 0.1 W |
+| voltage_l1 | 3026, inverter-side voltage | 0.1 V |
+| frequency | 3025, inverter-side frequency, (raw + 5) // 10 | 0.1 Hz |
+| pvserial / datalogserial | Configuration | string |
+
+Positive is import; negative is export. The three aliases intentionally contain identical signed values, preserving the historical Grott convention (rather than clamping them independently). Import has been validated with live FC04 readings; negative export mapping is tested synthetically but not yet confirmed on a generating installation with export enabled.
+
+If either power field is missing, all three aliases are omitted. Voltage and frequency can still be written from the successful core read. A failed core read prevents this legacy point from being written. No stale samples or invented zeros are inserted.
+
+The physical meter's power factor, phase currents, apparent/reactive power, other phase voltages and cumulative energy counters are not supplied. Inverter-side energy totals can have a different baseline and remain only in the extended smart-meter measurement. Historical legacy fields are not deleted or rewritten. Verify provenance and nighttime availability before using the legacy output for billing or alerts.
+
 ## Collector health: `_collector`
 
 | Field | Meaning |
@@ -72,8 +91,11 @@ Off by default. Enable only with a verified compatible meter or CT. Confirm impo
 | inverter_last_success | Unix seconds of last successful core read; 0 before first success |
 | diagnostics_up / power_quality_up / smart_meter_up | 1 if all blocks in the enabled group succeeded, 0 otherwise |
 | diagnostics_failed_blocks / power_quality_failed_blocks / smart_meter_failed_blocks | Failed blocks in this cycle |
+| legacy_meter_power_up | 1 when both import and export readings are available; 0 otherwise |
+| legacy_meter_write_ok | 1 when the legacy point was written, including partial voltage/frequency points; 0 otherwise |
+| legacy_meter_up | 1 when the legacy point was written with all supported fields; 0 otherwise |
 
-Group status is absent if disabled or if no core sample was available. Successful optional fields are written independently of failures in other blocks. Health is attempted even when the inverter is offline; database failure may prevent the health point itself from arriving. Counters reset on process restart. Read failure counters count exhausted block/cycle failures, not recovered retry attempts; recovered attempts are logged in journald. For monitoring use a no-data alert as well as an explicit modbus_up alert; nighttime inverter sleep may be expected.
+Group status is absent if disabled or if no core sample was available. Legacy meter health is present whenever legacy mode is enabled, including core failures. Successful optional fields are written independently of failures in other blocks. Health is attempted even when the inverter is offline; database failure may prevent the health point itself from arriving. Counters reset on process restart. Read failure counters count exhausted block/cycle failures, not recovered retry attempts; recovered attempts are logged in journald. For monitoring use a no-data alert as well as an explicit modbus_up alert; nighttime inverter sleep may be expected.
 
 ## Grafana suggestions
 
