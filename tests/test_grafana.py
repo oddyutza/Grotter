@@ -49,8 +49,13 @@ class TestDashboard(unittest.TestCase):
         for panel, field in (("panel-501", "pvfrequentie"), ("panel-502", "pvfrequentie"),
                              ("panel-505", "frequency"), ("panel-506", "frequency")):
             self.assertIn('WHERE "{}" > 0 AND $timeFilter'.format(field), query(panel))
-            self.assertFalse(dashboard()["elements"][panel]["spec"]["vizConfig"]["spec"]
-                             ["fieldConfig"]["defaults"]["custom"]["spanNulls"])
+            span = dashboard()["elements"][panel]["spec"]["vizConfig"]["spec"]["fieldConfig"]["defaults"]["custom"]["spanNulls"]
+            if panel in ("panel-501", "panel-502"):
+                self.assertEqual(span, 180000)
+            else:
+                self.assertIs(span, False)
+        self.assertEqual(dashboard()["elements"]["panel-707"]["spec"]["vizConfig"]["spec"]
+                         ["fieldConfig"]["defaults"]["custom"]["spanNulls"], 180000)
         for panel in ("panel-705", "panel-706"):
             self.assertIn('ORDER BY time DESC LIMIT 1) WHERE "inverter_state" = 1', query(panel))
         self.assertIn('WHERE "inverter_state" = 1 AND $timeFilter', query("panel-707"))

@@ -1499,7 +1499,7 @@
             "transformations": []
           }
         },
-        "description": "Inverter-side voltage. Romania · ANRE Order 46/2021, Art. 25 (230 V LV): green 207–241.5 V; orange 195.5–206.9 / 241.6–253 V; red outside 195.5–253 V. Visual reference only; compliance uses 10-minute averages over a week at the point of delivery. Zero or missing frequency excludes the sample; observed standby voltage was frozen and frequency zero. Gaps are not grid outages.",
+        "description": "Inverter-side voltage. Romania · ANRE Order 46/2021, Art. 25 (230 V LV): green 207–241.5 V; orange 195.5–206.9 / 241.6–253 V; red outside 195.5–253 V. Visual reference only; compliance uses 10-minute averages over a week at the point of delivery. Zero or missing frequency excludes the sample; observed standby voltage was frozen and frequency zero. Gaps are not grid outages. Short gaps may be connected visually (up to 3 minutes); longer gaps remain disconnected.",
         "id": 501,
         "links": [],
         "title": "Inverter Grid Voltage L1",
@@ -1537,7 +1537,7 @@
                   },
                   "showPoints": "auto",
                   "showValues": false,
-                  "spanNulls": false,
+                  "spanNulls": 180000,
                   "stacking": {
                     "group": "A",
                     "mode": "none"
@@ -1637,7 +1637,7 @@
             "transformations": []
           }
         },
-        "description": "Inverter-side grid frequency at 0.01 Hz resolution. Zero or missing frequency excludes the sample; observed standby voltage was frozen and frequency zero. Gaps are not grid outages.",
+        "description": "Inverter-side grid frequency at 0.01 Hz resolution. Zero or missing frequency excludes the sample; observed standby voltage was frozen and frequency zero. Gaps are not grid outages. Short gaps may be connected visually (up to 3 minutes); longer gaps remain disconnected.",
         "id": 502,
         "links": [],
         "title": "Inverter Grid Frequency",
@@ -1675,7 +1675,7 @@
                   },
                   "showPoints": "auto",
                   "showValues": false,
-                  "spanNulls": false,
+                  "spanNulls": 180000,
                   "stacking": {
                     "group": "A",
                     "mode": "none"
@@ -3795,7 +3795,7 @@
             "transformations": []
           }
         },
-        "description": "Reported positive DC bus; other bus registers returned zero on this installation and are not interpreted. Normal-state samples only; standby readings excluded.",
+        "description": "Reported positive DC bus; other bus registers returned zero on this installation and are not interpreted. Normal-state samples only; standby readings excluded. Short gaps may be connected visually (up to 3 minutes); longer gaps remain disconnected.",
         "id": 707,
         "links": [],
         "title": "Positive DC Bus Voltage",
@@ -3833,7 +3833,7 @@
                   },
                   "showPoints": "auto",
                   "showValues": false,
-                  "spanNulls": false,
+                  "spanNulls": 180000,
                   "stacking": {
                     "group": "A",
                     "mode": "none"
