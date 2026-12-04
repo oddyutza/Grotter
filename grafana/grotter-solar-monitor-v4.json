@@ -3600,7 +3600,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Insulation Valid",
-                      "query": "SELECT \"pv_insulation_valid\" FROM (SELECT \"pv_insulation_valid\", \"inverter_state\" FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE time >= now() - 3m AND time <= now() ORDER BY time DESC LIMIT 1) WHERE \"inverter_state\" = 1",
+                      "query": "SELECT \"pv_insulation_valid\" FROM (SELECT \"pv_insulation_valid\", \"inverter_state\" FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE time >= now() - 3m AND time <= now() ORDER BY time DESC LIMIT 1) WHERE \"inverter_state\" = 1 ORDER BY time DESC",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
@@ -3699,7 +3699,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Positive DC Bus",
-                      "query": "SELECT \"positive_bus_voltage_raw\" / 10.0 FROM (SELECT \"positive_bus_voltage_raw\", \"inverter_state\" FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE time >= now() - 3m AND time <= now() ORDER BY time DESC LIMIT 1) WHERE \"inverter_state\" = 1",
+                      "query": "SELECT \"positive_bus_voltage_raw\" / 10.0 FROM (SELECT \"positive_bus_voltage_raw\", \"inverter_state\" FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE time >= now() - 3m AND time <= now() ORDER BY time DESC LIMIT 1) WHERE \"inverter_state\" = 1 ORDER BY time DESC",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
