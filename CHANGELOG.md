@@ -7,7 +7,9 @@
 - Add stdout-only configuration generation; requires real logger serial and keeps smart meter/legacy off until manually verified.
 - Preserve 0.3.1 polling, retry behavior, raw schema and legacy projection.
 - Grafana V4.7 excludes observed invalid standby AC and DC diagnostic readings from presentation; no historical rewrite or collector change.
-- Document nighttime results and discovery limitations; add regression tests. Live discovery and revised dashboard queries still need deployment validation.
+- Connect gaps up to three minutes in native grid voltage, grid frequency and positive DC bus history; retain standby filters and preserve all raw readings.
+- Validate network scan and full discovery on a live MIN-family installation, including the return to Normal after overnight standby. Local V4.7 dashboard import and display confirmed by the operator.
+- Add regression tests and an isolated InfluxDB 1.8.10 integration job; 43 distinct tests covered across CI. Live generated-config use, generic dashboard import and production deployment of 0.4.0 remain unconfirmed.
 
 ## 0.3.1
 

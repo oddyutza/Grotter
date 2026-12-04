@@ -10,7 +10,7 @@ Grotter is an independent collector, not a fork or proxy of Grott. It does not d
 
 ## Status
 
-**0.4.0 — network/device discovery and guided configuration, plus unchanged 0.3.1 collection.** Target: Growatt MIN TL-X / TL-XH with a working Modbus TCP gateway and the 3000-range input registers. Core and all seven optional blocks, transient retry recovery, nonzero export, legacy offset projection, and nighttime smart-meter monitoring were exercised on one installation. In a 12-hour standby interval, 718 of 719 recorded polling cycles succeeded, with zero cumulative InfluxDB write errors reported. Nighttime inverter-side voltage/frequency and DC diagnostic values are not reliable measurements on that installation. Discovery and the new Grafana filters require live validation. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
+**0.4.0 — network/device discovery and guided configuration, plus unchanged 0.3.1 collection.** Target: Growatt MIN TL-X / TL-XH with a working Modbus TCP gateway and the 3000-range input registers. Core and all seven optional blocks, transient retry recovery, nonzero export, legacy offset projection, and nighttime smart-meter monitoring were exercised on one installation. In a 12-hour standby interval, 718 of 719 recorded polling cycles succeeded, with zero cumulative InfluxDB write errors reported. Nighttime inverter-side voltage/frequency and DC diagnostic values are not reliable measurements on that installation. Automatic subnet detection, network scanning, inverter identity and full device discovery (all core and optional blocks) were successfully validated on the same live MIN-family installation on 2026-12-04. The inverter returned to Normal state after overnight standby. The site-specific Grafana V4.7 dashboard, including standby filtering and short-gap display settings, was imported and confirmed by the operator. Configuration generation is covered by automated tests; live use of the generated configuration, production deployment of 0.4.0 and live import of the generic dashboard are not yet independently confirmed. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
 
 ## Requirements
 
@@ -160,7 +160,7 @@ python3 -m unittest discover -s tests -v
 python3 -m py_compile grotter.py
 ```
 
-Tests cover field mapping, integer encoding, config validation, Modbus framing, exception responses and prevention of partial database writes. CI runs on pushes and pull requests.
+CI runs on Python 3.8 and 3.12 and checks field mapping, integer encoding, config validation, Modbus framing, retries, partial failures, legacy projection, read-only discovery, configuration generation and portable dashboard structure. An isolated InfluxDB 1.8.10 CI service also executes the standby queries against synthetic Normal/Standby and partial diagnostic samples. The suite contains 43 distinct tests, including three integration tests executed in the dedicated InfluxDB job. No production database is used.
 
 Please report model, gateway firmware, Grotter version and sanitized error logs when opening issues. Do not publish real device serials, passwords or private configuration.
 
