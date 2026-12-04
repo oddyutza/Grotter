@@ -18,3 +18,18 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m unittest discover -s tests -v
       - run: python -m py_compile grotter.py
+  grafana-influxql:
+    runs-on: ubuntu-22.04
+    services:
+      influxdb:
+        image: influxdb:1.8.10
+        ports:
+          - 18086:8086
+    env:
+      GROTTER_TEST_INFLUXDB: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_grafana.py -v

@@ -585,6 +585,10 @@ def discovery_host(host):
     return str(address)
 
 
+class DiscoveryException(ModbusError):
+    """A valid Modbus exception response, not a framing failure."""
+
+
 def discovery_read(host, port, unit, fc, address, count, timeout):
     if fc not in (3, 4) or not 1 <= count <= 125 or not 0 <= address <= 65536 - count:
         raise ValueError("Invalid read-only discovery request")
@@ -611,7 +615,7 @@ def discovery_read(host, port, unit, fc, address, count, timeout):
             raise ModbusError("Invalid discovery MBAP header")
         pdu = receive(length - 1)
     if len(pdu) == 2 and pdu[0] == (fc | 0x80):
-        raise ModbusError("FC{} exception {} at {}".format(fc, pdu[1], address))
+        raise DiscoveryException("FC{} exception {} at {}".format(fc, pdu[1], address))
     if len(pdu) != 2 + count * 2 or pdu[0] != fc or pdu[1] != count * 2:
         raise ModbusError("Unexpected FC{} discovery response at {}".format(fc, address))
     return struct.unpack(">{}H".format(count), pdu[2:])
@@ -640,16 +644,17 @@ def discover_device(host, port=502, unit=1, timeout=5, full=True):
             try:
                 return discovery_read(host, port, unit, fc, address, count, timeout)
             except (OSError, ModbusError) as exc:
-                if attempt or " exception " in str(exc):
+                if attempt or isinstance(exc, DiscoveryException):
                     raise
     try:
         serial = discovery_serial(read(3, 23, 5))
+        result["pvserial"] = serial  # identity evidence, not proof of compatibility
         info = read(3, 6, 9)
         rated = ((info[0] << 16) | info[1]) / 10.0
         if not 100 <= rated <= 100000:
             raise ModbusError("Implausible rated power for this profile")
         first = read(4, *BLOCKS[0])
-        if first[0] & 0xff not in (0, 1, 3, 4):
+        if (first[0] & 0xff) not in (0, 1, 3, 4):
             raise ModbusError("Unrecognized inverter state")
         # A valid-looking serial and multiple independent block reads are
         # evidence of profile compatibility, not manufacturer authentication.
@@ -705,6 +710,7 @@ def scan_network(network, port=502, unit=1, timeout=5):
         if not opened:
             continue
         if len(candidates) < MAX_IDENTITY_PROBES:
+            LOG.info("TCP port open at %s; probing read-only profile", host)
             candidate = discover_device(host, port, unit, timeout, full=False)
         else:
             candidate = {"host": host, "port": port, "status": "port_open_not_probed"}

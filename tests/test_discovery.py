@@ -85,7 +85,7 @@ class TestDiscovery(unittest.TestCase):
         if (fc, address) == (3, 6):
             return (0, 60000, 1000, 0x414c, 0x312e, 0x3000, 0, 0, 0)
         if (fc, address) == (4, 3041):
-            raise grotter.ModbusError("FC4 exception 2 at 3041")
+            raise grotter.DiscoveryException("FC4 exception 2 at 3041")
         return (0,) * count
 
     def test_full_and_config_conservative(self):
@@ -114,6 +114,27 @@ class TestDiscovery(unittest.TestCase):
         self.assertEqual(result["status"], "unconfirmed")
         with self.assertRaises(ValueError):
             grotter.discovery_config(result, "TESTLOGGER")
+
+    def test_partial_identity_does_not_claim_compatibility(self):
+        words = struct.unpack(">5H", b"TESTAB1234")
+        with patch("grotter.discovery_read", side_effect=[
+                words, grotter.DiscoveryException("unsupported")
+        ]) as read, patch("grotter.time.sleep"):
+            result = grotter.discover_device("192.168.17.20")
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual(result["pvserial"], "TESTAB1234")
+        self.assertEqual(result["status"], "unconfirmed")
+
+    def test_retry_after_bad_frame(self):
+        words = struct.unpack(">5H", b"TESTAB1234")
+        with patch("grotter.discovery_read", side_effect=[
+                grotter.ModbusError("bad frame"), words,
+                (0, 60000, 1000, 0x414c, 0x312e, 0x3000, 0, 0, 0),
+                (0,) * 11,
+        ]) as read, patch("grotter.time.sleep"):
+            result = grotter.discover_device("192.168.17.20", full=False)
+        self.assertEqual(read.call_count, 4)
+        self.assertEqual(result["status"], "profile_candidate")
 
     def test_scan_lists_all_open_ports(self):
         with patch("grotter.port_open", return_value=True), \
