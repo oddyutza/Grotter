@@ -157,3 +157,7 @@ Fault and warning values use separate mappings: the same number can mean differe
 | 404 | 404 · EEPROM warning | EEPROM abnormality |
 | 405 | 405 · Firmware mismatch | Inconsistent firmware versions |
 
+
+## Observed standby behavior (MIN TL-XH installation)
+
+In a 12-hour overnight interval on one installation, 718 of 719 recorded core polling cycles succeeded. The inverter reported status 0 (standby); core grid voltage remained 234.3 V throughout and frequency was 0 Hz, although smart-meter import/load continued to vary. Total DC bus was 0, positive bus raw 500 (50 V), negative bus 0 and insulation raw 0 at the sampled hourly endpoints. These are reported words, not independently verified electrical measurements. Do not infer a real grid outage, live DC bus voltage, or healthy insulation from these values. Legacy voltage/frequency projected by Grotter use the same inverter registers. V4.7 presentation filters AC chart points with zero/missing same-point frequency and limits positive DC bus/insulation display to Normal (state 1). Live diagnostic cards use the newest point in the freshness window before applying the state filter; they must not display an older Normal point during standby. Historical data, collector schema and polling are unchanged. Other models may behave differently; absence of a plotted value is not proof of an outage.

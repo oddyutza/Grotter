@@ -1,6 +1,6 @@
-# Grotter Solar Monitor V4.6
+# Grotter Solar Monitor V4.7
 
-A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the local V4.6 design. Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
+A portable Grafana dashboard for Grotter 0.3.1 or later, derived from the local V4.7 design. Uses Grafana's Dashboard schema v2 (export format used on Grafana 13.1); the generic variant has not yet been imported on a live instance. Older Grafana versions or Classic-only imports may require conversion.
 
 ## Import
 
@@ -65,6 +65,10 @@ The native and legacy grid-voltage charts use the Romanian 230 V low-voltage ref
 | Red | Below 195.5 V or above 253 V |
 
 These are **visual reference thresholds**, not a regulatory compliance test. Charts show sampled inverter/meter values, not the mandated 10-minute averages or a certified measurement at the point of delivery. Adjust thresholds to the applicable jurisdiction and nominal voltage outside Romania. See [ANRE standard, art. 25](https://lege6.ro/app/document/haydsnjvgm4a/art-25-calitatea-curbei-de-tensiune-ordin-46-2021?_fl=1&dp=gm4tqmjug4ztmoi).
+
+## Standby data quality
+
+On the tested MIN installation, standby core voltage froze at its last value and frequency became zero, while meter import/load remained available. V4.7 filters native and legacy AC quality plots using positive same-point frequency (missing/zero excluded), and does not connect across missing values. This deliberately suppresses zero-frequency points; chart gaps are not a grid-outage indicator. Positive DC bus history is limited to Normal state; the live DC bus and insulation cards select the newest diagnostic point before applying the state filter. They show no data in standby, not the unverified 50 V/zero insulation reported by the inverter. Raw fields, fault/warning codes, energy, meter and collector panels are unchanged. See [observed standby behavior](../docs/metrics.md#observed-standby-behavior-min-tl-xh-installation).
 
 ## Validation
 

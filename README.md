@@ -10,7 +10,7 @@ Grotter is an independent collector, not a fork or proxy of Grott. It does not d
 
 ## Status
 
-**0.3.1 — optional partial Grott smart-meter compatibility, plus core telemetry, diagnostics, power quality and collector health.** Target: Growatt MIN TL-X / TL-XH inverters with a working Modbus TCP gateway and the 3000-range input registers. All four core blocks and continuity of energy and operating-time counters have been confirmed on one installation. All seven optional FC04 blocks also responded on that installation, including nonzero meter energy counters and a reported anti-backflow derating code. Core and extended InfluxDB writes, transient read recovery and nonzero grid import have been confirmed on that installation. Legacy meter output has been exercised on one installation. Configurable energy offsets are new in 0.3.1 and require live validation; nonzero export and nighttime availability remain unverified. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
+**0.4.0 — network/device discovery and guided configuration, plus unchanged 0.3.1 collection.** Target: Growatt MIN TL-X / TL-XH with a working Modbus TCP gateway and the 3000-range input registers. Core and all seven optional blocks, transient retry recovery, nonzero export, legacy offset projection, and nighttime smart-meter monitoring were exercised on one installation. In a 12-hour standby interval, 718 of 719 recorded polling cycles succeeded, with zero cumulative InfluxDB write errors reported. Nighttime inverter-side voltage/frequency and DC diagnostic values are not reliable measurements on that installation. Discovery and the new Grafana filters require live validation. Other inverter families, firmware versions, hybrid/battery data and InfluxDB 2.x are not claimed as supported.
 
 ## Requirements
 
@@ -18,6 +18,23 @@ Grotter is an independent collector, not a fork or proxy of Grott. It does not d
 - A reachable Modbus TCP gateway; port 502 and unit ID 1 are defaults.
 - InfluxDB 1.x with an existing database; Grafana is optional.
 - A trusted local network. Do not expose Modbus TCP or an unauthenticated InfluxDB endpoint to the internet.
+
+## Network and device discovery
+
+No configuration or database is required for these commands. On a network you own or are authorized to inspect, stop any collector already polling the same gateway before probing it.
+
+```sh
+python3 grotter.py --scan
+python3 grotter.py --scan --subnet 192.168.1.0/24
+python3 grotter.py --discover 192.168.1.25
+python3 grotter.py --discover 192.168.1.25 --generate-config --logger-serial ACTUAL_LOGGER_SERIAL > grotter.new.ini
+```
+
+The IPs above are examples. Automatic subnet selection on Linux uses the lowest-metric IPv4 default gateway, its interface address and real prefix via the system `ip` command (iproute2, no extra Python packages or root). Ambiguous routes, missing tools and networks larger than 1024 addresses require an explicit authorized private/link-local IPv4 subnet, /22 or smaller. TCP checks are bounded to 16 concurrent connections; device probes are sequential and limited to the first 32 open-port candidates. Remaining candidates are listed as `port_open_not_probed`. A successful scan with no candidates returns an empty list. Do not expose Modbus to the internet.
+
+Scan reports JSON: an open port alone is not a Growatt identification. A valid-looking FC03 serial (23–27), rated power/firmware block (6–14) and FC04 core response mark a `profile_candidate`; failed checks remain `unconfirmed`. Full discovery verifies all core blocks and reports `profile_compatible` only if all respond. This is profile compatibility, not authentication or exact model identification. Optional block results describe readability, not physical sensor capability. Export configuration is reported as raw registers (122–124). The logger serial cannot be read with the verified register map; supply it yourself. Discovery supports `--port`, `--unit-id` and `--discovery-timeout` (1–15 s). Only FC03/FC04 reads are implemented in discovery; no firmware/hardware changes, DB writes or automatic scan during collection.
+
+Configuration generation prints a new INI to stdout only, with the detected inverter serial and explicitly supplied logger serial. Review database credentials and retention policy; the optional diagnostics/power-quality groups are enabled only if all their blocks read successfully. Smart meter and legacy projection remain off until manually verified and enabled. Use a new filename (shell redirection can overwrite files). After reviewing, run `python3 grotter.py -c grotter.new.ini --test` before using it. Discovery is intended for onboarding, not continuous polling.
 
 ## Quick start
 
@@ -128,13 +145,13 @@ Upgrade by pulling the repository, running the tests, installing the updated Pyt
 
 ## Register profile
 
-The collector reads input registers only (FC04). Core telemetry uses four small blocks: 3000–3010, 3023–3037, 3047–3062, 3093–3094. The mapping is in `grotter.py`. Multiword counters are high-word first. Raw integer scaling is retained: W, V, A, VA, kWh and temperatures generally use tenths; frequency uses hundredths of Hz; operating time counts half-seconds. The raw inverter status word is retained. The signed AC output convention is preserved for compatibility; temperature encoding, extended blocks and operating-time equivalence need device validation.
+The polling collector reads input registers only (FC04); explicit discovery also uses read-only holding registers (FC03). Core telemetry uses four small blocks: 3000–3010, 3023–3037, 3047–3062, 3093–3094. The mapping is in `grotter.py`. Multiword counters are high-word first. Raw integer scaling is retained: W, V, A, VA, kWh and temperatures generally use tenths; frequency uses hundredths of Hz; operating time counts half-seconds. The raw inverter status word is retained. The signed AC output convention is preserved for compatibility; temperature encoding, extended blocks and operating-time equivalence need device validation.
 
 References: [Growatt 3000-range register map](https://mbmap.nobrega.me/devices/growatt/min-mic-mod/) (based on Growatt Modbus RTU protocol V1.24); [Grott register documentation](https://github.com/johanmeijer/grott/blob/master/documentatie/registers.md).
 
 ## Grafana dashboard
 
-Import the [Grotter Solar Monitor V4.6 dashboard](grafana/grotter-solar-monitor-v4.json) using the [setup guide](grafana/README.md). The portable dashboard uses a selectable InfluxDB datasource and configurable inverter/logger serials and retention policy. It includes selected-range energy balance and estimated energy economics, with editable import/export tariffs and currency. Legacy history is optional; no collector changes are required.
+Import the [Grotter Solar Monitor V4.7 dashboard](grafana/grotter-solar-monitor-v4.json) using the [setup guide](grafana/README.md). The portable dashboard uses a selectable InfluxDB datasource and configurable inverter/logger serials and retention policy. It includes selected-range energy balance and estimated energy economics, with editable import/export tariffs and currency. Legacy history is optional; no collector changes are required.
 
 ## Development
 

@@ -1485,7 +1485,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Grid Voltage",
-                      "query": "SELECT last(\"pvgridvoltage\") / 10.0 FROM \"${rp:raw}\".\"${pvserial:raw}\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
+                      "query": "SELECT last(\"pvgridvoltage\") / 10.0 FROM \"${rp:raw}\".\"${pvserial:raw}\" WHERE \"pvfrequentie\" > 0 AND $timeFilter GROUP BY time($__interval) fill(null)",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
@@ -1499,7 +1499,7 @@
             "transformations": []
           }
         },
-        "description": "Inverter-side voltage. Romania · ANRE Order 46/2021, Art. 25 (230 V LV): green 207–241.5 V; orange 195.5–206.9 / 241.6–253 V; red outside 195.5–253 V. Visual reference only; compliance uses 10-minute averages over a week at the point of delivery.",
+        "description": "Inverter-side voltage. Romania · ANRE Order 46/2021, Art. 25 (230 V LV): green 207–241.5 V; orange 195.5–206.9 / 241.6–253 V; red outside 195.5–253 V. Visual reference only; compliance uses 10-minute averages over a week at the point of delivery. Zero or missing frequency excludes the sample; observed standby voltage was frozen and frequency zero. Gaps are not grid outages.",
         "id": 501,
         "links": [],
         "title": "Inverter Grid Voltage L1",
@@ -1537,7 +1537,7 @@
                   },
                   "showPoints": "auto",
                   "showValues": false,
-                  "spanNulls": 180000,
+                  "spanNulls": false,
                   "stacking": {
                     "group": "A",
                     "mode": "none"
@@ -1623,7 +1623,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Inverter Frequency",
-                      "query": "SELECT last(\"pvfrequentie\") / 100.0 FROM \"${rp:raw}\".\"${pvserial:raw}\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
+                      "query": "SELECT last(\"pvfrequentie\") / 100.0 FROM \"${rp:raw}\".\"${pvserial:raw}\" WHERE \"pvfrequentie\" > 0 AND $timeFilter GROUP BY time($__interval) fill(null)",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
@@ -1637,7 +1637,7 @@
             "transformations": []
           }
         },
-        "description": "Inverter-side grid frequency at 0.01 Hz resolution.",
+        "description": "Inverter-side grid frequency at 0.01 Hz resolution. Zero or missing frequency excludes the sample; observed standby voltage was frozen and frequency zero. Gaps are not grid outages.",
         "id": 502,
         "links": [],
         "title": "Inverter Grid Frequency",
@@ -1675,7 +1675,7 @@
                   },
                   "showPoints": "auto",
                   "showValues": false,
-                  "spanNulls": 180000,
+                  "spanNulls": false,
                   "stacking": {
                     "group": "A",
                     "mode": "none"
@@ -3600,7 +3600,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Insulation Valid",
-                      "query": "SELECT last(\"pv_insulation_valid\") FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE time >= now() - 3m AND time <= now()",
+                      "query": "SELECT \"pv_insulation_valid\" FROM (SELECT \"pv_insulation_valid\", \"inverter_state\" FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE time >= now() - 3m AND time <= now() ORDER BY time DESC LIMIT 1) WHERE \"inverter_state\" = 1",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
@@ -3614,7 +3614,7 @@
             "transformations": []
           }
         },
-        "description": "0 indicates suspected sentinel 65530–65535; 1 indicates a non-sentinel value, not verified insulation health.",
+        "description": "0 indicates suspected sentinel 65530–65535; 1 indicates a non-sentinel value, not verified insulation health. Latest diagnostic point only; shown in Normal state. No data in standby or if measurement missing.",
         "id": 705,
         "links": [],
         "title": "PV Insulation Reading",
@@ -3699,7 +3699,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Positive DC Bus",
-                      "query": "SELECT last(\"positive_bus_voltage_raw\") / 10.0 FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE time >= now() - 3m AND time <= now()",
+                      "query": "SELECT \"positive_bus_voltage_raw\" / 10.0 FROM (SELECT \"positive_bus_voltage_raw\", \"inverter_state\" FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE time >= now() - 3m AND time <= now() ORDER BY time DESC LIMIT 1) WHERE \"inverter_state\" = 1",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
@@ -3713,7 +3713,7 @@
             "transformations": []
           }
         },
-        "description": "Latest reading within the last 3 minutes; no stale value is substituted.",
+        "description": "Latest reading within the last 3 minutes; no stale value is substituted. Latest diagnostic point only; shown in Normal state. Standby 50 V observed; physical meaning unverified.",
         "id": 706,
         "links": [],
         "title": "Positive DC Bus",
@@ -3781,7 +3781,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Positive DC Bus",
-                      "query": "SELECT last(\"positive_bus_voltage_raw\") / 10.0 FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
+                      "query": "SELECT last(\"positive_bus_voltage_raw\") / 10.0 FROM \"${rp:raw}\".\"${pvserial:raw}_diagnostics\" WHERE \"inverter_state\" = 1 AND $timeFilter GROUP BY time($__interval) fill(null)",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
@@ -3795,7 +3795,7 @@
             "transformations": []
           }
         },
-        "description": "Reported positive DC bus; other bus registers returned zero on this installation and are not interpreted.",
+        "description": "Reported positive DC bus; other bus registers returned zero on this installation and are not interpreted. Normal-state samples only; standby readings excluded.",
         "id": 707,
         "links": [],
         "title": "Positive DC Bus Voltage",
@@ -3833,7 +3833,7 @@
                   },
                   "showPoints": "auto",
                   "showValues": false,
-                  "spanNulls": 180000,
+                  "spanNulls": false,
                   "stacking": {
                     "group": "A",
                     "mode": "none"
@@ -5699,7 +5699,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Grid Voltage",
-                      "query": "SELECT last(\"voltage_l1\") / 10.0 FROM \"${rp:raw}\".\"${datalogserial:raw}\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
+                      "query": "SELECT last(\"voltage_l1\") / 10.0 FROM \"${rp:raw}\".\"${datalogserial:raw}\" WHERE \"frequency\" > 0 AND $timeFilter GROUP BY time($__interval) fill(null)",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
@@ -5713,7 +5713,7 @@
             "transformations": []
           }
         },
-        "description": "Historical meter voltage; new Grotter legacy points use inverter-side voltage. Romania · ANRE Order 46/2021, Art. 25 (230 V LV): green 207–241.5 V; orange 195.5–206.9 / 241.6–253 V; red outside 195.5–253 V. Visual reference only; compliance uses 10-minute averages over a week at the point of delivery.",
+        "description": "Historical meter voltage; new Grotter legacy points use inverter-side voltage. Romania · ANRE Order 46/2021, Art. 25 (230 V LV): green 207–241.5 V; orange 195.5–206.9 / 241.6–253 V; red outside 195.5–253 V. Visual reference only; compliance uses 10-minute averages over a week at the point of delivery. Zero or missing frequency excludes the sample; observed standby voltage was frozen and frequency zero. Gaps are not grid outages.",
         "id": 505,
         "links": [],
         "title": "Legacy Grid Voltage L1",
@@ -5751,7 +5751,7 @@
                   },
                   "showPoints": "auto",
                   "showValues": false,
-                  "spanNulls": 180000,
+                  "spanNulls": false,
                   "stacking": {
                     "group": "A",
                     "mode": "none"
@@ -5837,7 +5837,7 @@
                     "kind": "DataQuery",
                     "spec": {
                       "alias": "Legacy Frequency",
-                      "query": "SELECT last(\"frequency\") / 10.0 FROM \"${rp:raw}\".\"${datalogserial:raw}\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
+                      "query": "SELECT last(\"frequency\") / 10.0 FROM \"${rp:raw}\".\"${datalogserial:raw}\" WHERE \"frequency\" > 0 AND $timeFilter GROUP BY time($__interval) fill(null)",
                       "rawQuery": true,
                       "resultFormat": "time_series"
                     },
@@ -5851,7 +5851,7 @@
             "transformations": []
           }
         },
-        "description": "Historical meter frequency; Grotter legacy projection uses inverter-side frequency rounded to tenths of Hz.",
+        "description": "Historical meter frequency; Grotter legacy projection uses inverter-side frequency rounded to tenths of Hz. Zero or missing frequency excludes the sample; observed standby voltage was frozen and frequency zero. Gaps are not grid outages.",
         "id": 506,
         "links": [],
         "title": "Legacy Grid Frequency",
@@ -5889,7 +5889,7 @@
                   },
                   "showPoints": "auto",
                   "showValues": false,
-                  "spanNulls": 180000,
+                  "spanNulls": false,
                   "stacking": {
                     "group": "A",
                     "mode": "none"
@@ -7707,7 +7707,7 @@
     "timezone": "browser",
     "to": "now"
   },
-  "title": "Grotter Solar Monitor V4.6 (Generic)",
+  "title": "Grotter Solar Monitor V4.7 (Generic)",
   "variables": [
     {
       "kind": "DatasourceVariable",

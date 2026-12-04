@@ -6,6 +6,11 @@ import base64
 import configparser
 import json
 import itertools
+import io
+import ipaddress
+import re
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
 import logging
 import math
 import socket
@@ -16,7 +21,7 @@ import urllib.request
 from dataclasses import dataclass, replace
 from typing import Optional
 
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 LOG = logging.getLogger("grotter")
 TRANSACTIONS = itertools.count(1)
 
@@ -517,6 +522,252 @@ def poll(cfg, state=None):
         raise core_error
 
 
+
+# Discovery is deliberately separate from the production polling path.
+# Only FC03 and FC04 are allowed; never write a device register.
+LOCAL_NETWORKS = tuple(ipaddress.ip_network(n) for n in
+                       ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16"))
+MAX_SCAN_ADDRESSES = 1024
+MAX_IDENTITY_PROBES = 32
+
+
+def local_network(subnet):
+    network = ipaddress.ip_network(subnet, strict=False)
+    if (network.version != 4
+            or not any(network.subnet_of(n) for n in LOCAL_NETWORKS)):
+        raise ValueError("Scan requires a private or link-local IPv4 subnet")
+    if network.num_addresses > MAX_SCAN_ADDRESSES:
+        raise ValueError("Subnet too large; specify an authorized /22 or smaller with --subnet")
+    return network
+
+
+def ip_json(*args):
+    try:
+        result = subprocess.run(["ip", "-j", "-4", *args], check=True,
+                                capture_output=True, text=True, timeout=5)
+        return json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        raise ValueError("Cannot determine Linux IPv4 network; use --subnet") from exc
+
+
+def default_network():
+    routes = [r for r in ip_json("route", "show", "default")
+              if r.get("gateway") and r.get("dev")]
+    if not routes:
+        raise ValueError("No IPv4 default gateway; use --subnet")
+    metric = min(r.get("metric", 0) for r in routes)
+    best = [r for r in routes if r.get("metric", 0) == metric]
+    if len(best) != 1:
+        raise ValueError("Ambiguous default routes; use --subnet")
+    route = best[0]
+    gateway = ipaddress.IPv4Address(route["gateway"])
+    interfaces = []
+    for link in ip_json("addr", "show", "dev", route["dev"]):
+        for addr in link.get("addr_info", []):
+            if addr.get("family") == "inet":
+                interface = ipaddress.IPv4Interface(
+                    "{}/{}".format(addr["local"], addr["prefixlen"]))
+                if gateway in interface.network:
+                    interfaces.append(interface)
+    if route.get("prefsrc"):
+        interfaces = [i for i in interfaces if str(i.ip) == route["prefsrc"]]
+    networks = {i.network for i in interfaces}
+    if len(networks) != 1:
+        raise ValueError("Default interface subnet is ambiguous; use --subnet")
+    network = local_network(str(next(iter(networks))))
+    return network, {"interface": route["dev"], "gateway": str(gateway)}
+
+
+def discovery_host(host):
+    address = ipaddress.IPv4Address(host)
+    if not (address.is_loopback or any(address in n for n in LOCAL_NETWORKS)):
+        raise ValueError("Discovery requires an authorized local IPv4 address")
+    return str(address)
+
+
+def discovery_read(host, port, unit, fc, address, count, timeout):
+    if fc not in (3, 4) or not 1 <= count <= 125 or not 0 <= address <= 65536 - count:
+        raise ValueError("Invalid read-only discovery request")
+    tid = (next(TRANSACTIONS) - 1) % 65535 + 1
+    request = struct.pack(">HHHBBHH", tid, 0, 6, unit, fc, address, count)
+    deadline = time.monotonic() + timeout
+    with socket.create_connection((host, port), timeout=timeout) as sock:
+        def receive(size):
+            data = bytearray()
+            while len(data) < size:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Discovery response deadline exceeded")
+                sock.settimeout(remaining)
+                chunk = sock.recv(size - len(data))
+                if not chunk:
+                    raise ModbusError("Incomplete discovery response")
+                data.extend(chunk)
+            return bytes(data)
+        sock.sendall(request)
+        rt, protocol, length, uid = struct.unpack(">HHHB", receive(7))
+        if (rt != tid or protocol != 0 or uid != unit
+                or not 3 <= length <= 253):
+            raise ModbusError("Invalid discovery MBAP header")
+        pdu = receive(length - 1)
+    if len(pdu) == 2 and pdu[0] == (fc | 0x80):
+        raise ModbusError("FC{} exception {} at {}".format(fc, pdu[1], address))
+    if len(pdu) != 2 + count * 2 or pdu[0] != fc or pdu[1] != count * 2:
+        raise ModbusError("Unexpected FC{} discovery response at {}".format(fc, address))
+    return struct.unpack(">{}H".format(count), pdu[2:])
+
+
+def discovery_serial(words):
+    raw = struct.pack(">{}H".format(len(words)), *words)
+    try:
+        serial = raw.decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise ModbusError("Invalid inverter serial encoding") from exc
+    if not re.fullmatch(r"[A-Z0-9]{10}", serial) or len(set(serial)) == 1:
+        raise ModbusError("Unrecognized inverter serial")
+    return serial
+
+
+def discover_device(host, port=502, unit=1, timeout=5, full=True):
+    host = discovery_host(host)
+    result = {"host": host, "port": port, "unit_id": unit,
+              "status": "unconfirmed", "datalogserial": None}
+    def read(fc, address, count):
+        # Pace requests and retry one transient framing/socket error. Do not
+        # retry protocol exceptions (unsupported address/function, etc.).
+        for attempt in range(2):
+            time.sleep(2)
+            try:
+                return discovery_read(host, port, unit, fc, address, count, timeout)
+            except (OSError, ModbusError) as exc:
+                if attempt or " exception " in str(exc):
+                    raise
+    try:
+        serial = discovery_serial(read(3, 23, 5))
+        info = read(3, 6, 9)
+        rated = ((info[0] << 16) | info[1]) / 10.0
+        if not 100 <= rated <= 100000:
+            raise ModbusError("Implausible rated power for this profile")
+        first = read(4, *BLOCKS[0])
+        if first[0] & 0xff not in (0, 1, 3, 4):
+            raise ModbusError("Unrecognized inverter state")
+        # A valid-looking serial and multiple independent block reads are
+        # evidence of profile compatibility, not manufacturer authentication.
+        fw = struct.pack(">3H", *info[3:6]).rstrip(b"\x00")
+        result.update(status="profile_candidate", pvserial=serial, rated_power_va=rated,
+                      inverter_firmware=fw.decode("ascii", errors="replace"),
+                      control_firmware_raw=struct.pack(">3H", *info[6:9]).hex(),
+                      inverter_state=first[0] & 0xff)
+        if not full:
+            return result
+        for address, count in BLOCKS[1:]:
+            read(4, address, count)
+        result["status"] = "profile_compatible"
+    except (OSError, ModbusError) as exc:
+        result.update(error=str(exc))
+        return result
+
+    capabilities = {}
+    for group, blocks in OPTIONAL.items():
+        failures = []
+        for address, count, _ in blocks:
+            try:
+                read(4, address, count)
+            except (OSError, ModbusError) as exc:
+                failures.append({"address": address, "error": str(exc)})
+        capabilities[group] = {"all_blocks_readable": not failures, "failures": failures}
+    result["capabilities"] = capabilities
+    try:
+        mode, limit, tracker = read(3, 122, 3)
+        result["export_settings_raw"] = {"mode": mode, "limit": limit, "tracker_mode": tracker}
+    except (OSError, ModbusError) as exc:
+        result["export_settings_error"] = str(exc)
+    return result
+
+
+def port_open(host, port):
+    try:
+        with socket.create_connection((host, port), timeout=0.4):
+            return True
+    except OSError:
+        return False
+
+
+def scan_network(network, port=502, unit=1, timeout=5):
+    network = local_network(str(network))
+    hosts = [str(address) for address in network.hosts()]
+    # Only TCP connect checks run in parallel. Device interrogation is serial
+    # to avoid concurrent Modbus requests through a single gateway.
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        flags = list(pool.map(lambda host: port_open(host, port), hosts))
+    candidates = []
+    for host, opened in zip(hosts, flags):
+        if not opened:
+            continue
+        if len(candidates) < MAX_IDENTITY_PROBES:
+            candidate = discover_device(host, port, unit, timeout, full=False)
+        else:
+            candidate = {"host": host, "port": port, "status": "port_open_not_probed"}
+        candidates.append(candidate)
+    return candidates
+
+
+def discovery_config(result, logger_serial):
+    if result.get("status") != "profile_compatible":
+        raise ValueError("Full compatible core profile required to generate configuration")
+    if (not logger_serial or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", logger_serial)
+            or logger_serial == result["pvserial"]):
+        raise ValueError("Provide the actual distinct logger serial with --logger-serial")
+    capabilities = result["capabilities"]
+    parser = configparser.ConfigParser(interpolation=None)
+    parser["modbus"] = {"host": result["host"], "port": str(result["port"]),
+                       "unit_id": str(result["unit_id"]), "timeout": "15",
+                       "optional_timeout": "5", "interval": "60", "request_delay": "2",
+                       "retries": "2", "retry_delay": "2"}
+    parser["device"] = {"pvserial": result["pvserial"], "datalogserial": logger_serial}
+    parser["influxdb"] = {"url": "http://127.0.0.1:8086", "database": "grottdb",
+                         "username": "", "password": "", "retention_policy": ""}
+    parser["features"] = {
+        group: str(capabilities[group]["all_blocks_readable"]).lower()
+        for group in ("diagnostics", "power_quality")
+    }
+    # Readable registers do not prove a meter is physically installed.
+    parser["features"].update(smart_meter="false", legacy_meter="false",
+                              legacy_import_energy_offset="", legacy_export_energy_offset="",
+                              collector_metrics="true")
+    output = io.StringIO()
+    output.write("# Review before use. Verify InfluxDB and physically installed meter.\n")
+    output.write("# Enable smart_meter manually only after validating the meter/CT.\n")
+    parser.write(output)
+    return output.getvalue()
+
+
+def run_discovery(args):
+    port = args.port if args.port is not None else 502
+    unit = args.unit_id if args.unit_id is not None else 1
+    timeout = args.discovery_timeout if args.discovery_timeout is not None else 5
+    if not 1 <= port <= 65535 or not 1 <= unit <= 247 or not 1 <= timeout <= 15:
+        raise ValueError("Invalid port, unit ID or discovery timeout (1–15 seconds)")
+    if args.scan:
+        network, metadata = ((local_network(args.subnet), {}) if args.subnet
+                             else default_network())
+        LOG.info("Scanning authorized subnet %s; port %s; stop other Modbus polling first",
+                 network, port)
+        candidates = scan_network(network, port, unit, timeout)
+        print(json.dumps({"subnet": str(network), **metadata, "port": port,
+                          "candidates": candidates}, indent=2))
+        return 0
+    LOG.info("Read-only discovery; stop other Modbus polling first")
+    result = discover_device(args.discover, port, unit, timeout)
+    if args.generate_config:
+        print(discovery_config(result, args.logger_serial), end="")
+    else:
+        if args.logger_serial:
+            result["datalogserial_user_supplied"] = args.logger_serial
+        print(json.dumps(result, indent=2))
+    return 0 if result["status"] == "profile_compatible" else 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-c", "--config", default="/etc/grotter/grotter.ini")
@@ -524,8 +775,33 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--test", action="store_true", help="Read and print; no database write")
     mode.add_argument("--once", action="store_true", help="Read and write one point")
+    mode.add_argument("--scan", action="store_true", help="Find local Modbus TCP candidates")
+    mode.add_argument("--discover", metavar="IP", help="Read device identity and supported blocks")
+    parser.add_argument("--subnet", help="Authorized IPv4 subnet for --scan")
+    parser.add_argument("--port", type=int, help="Discovery TCP port (default 502)")
+    parser.add_argument("--unit-id", type=int, help="Discovery Modbus unit (default 1)")
+    parser.add_argument("--discovery-timeout", type=float, help="Read timeout (default 5 seconds)")
+    parser.add_argument("--generate-config", action="store_true", help="Print candidate INI to stdout")
+    parser.add_argument("--logger-serial", help="Actual logger serial, supplied by user")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    if args.subnet and not args.scan:
+        parser.error("--subnet requires --scan")
+    if (args.generate_config or args.logger_serial is not None) and not args.discover:
+        parser.error("--generate-config and --logger-serial require --discover")
+    if args.generate_config and not args.logger_serial:
+        parser.error("--generate-config requires --logger-serial")
+    if not (args.scan or args.discover) and any(
+            x is not None for x in (args.port, args.unit_id, args.discovery_timeout)):
+        parser.error("Discovery options require --scan or --discover")
+    if args.scan or args.discover:
+        try:
+            return run_discovery(args)
+        except (ValueError, OSError, ModbusError) as exc:
+            LOG.error("Discovery failed: %s", exc)
+            return 2
+        except KeyboardInterrupt:
+            return 130
     try:
         cfg = Config.load(args.config)
     except (OSError, ValueError, KeyError, configparser.Error) as exc:

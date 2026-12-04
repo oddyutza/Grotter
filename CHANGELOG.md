@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Add opt-in IPv4 network scan with real default-interface subnet detection, bounded TCP probes and read-only Modbus profile identification.
+- Add full device discovery (FC03/FC04), serial and firmware inventory, optional-block readability and raw export settings.
+- Add stdout-only configuration generation; requires real logger serial and keeps smart meter/legacy off until manually verified.
+- Preserve 0.3.1 polling, retry behavior, raw schema and legacy projection.
+- Grafana V4.7 excludes observed invalid standby AC and DC diagnostic readings from presentation; no historical rewrite or collector change.
+- Document nighttime results and discovery limitations; add regression tests. Live discovery and revised dashboard queries still need deployment validation.
+
 ## 0.3.1
 
 - Add optional per-counter migration offsets for legacy cumulative import/export energy fields, in raw tenths of kWh.
